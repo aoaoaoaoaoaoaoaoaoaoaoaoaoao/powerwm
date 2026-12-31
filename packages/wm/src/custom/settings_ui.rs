@@ -50,6 +50,8 @@ struct SettingsPayload {
   window_homes_enabled: Option<bool>,
   #[serde(default)]
   layer0_tiling_enabled: Option<bool>,
+  #[serde(default)]
+  excluded_apps: Option<Vec<String>>,
   hotkeys: Vec<HotkeyEntry>,
 }
 
@@ -623,18 +625,69 @@ fn build_state_json(
       .cmp(b.get("key").and_then(|v| v.as_str()).unwrap_or(""))
   });
 
+  let excluded_apps = extract_excluded_apps(&doc);
+
   serde_json::json!({
     "monitors": live_snap.monitors,
+    "open_apps": live_snap.open_apps,
     "layers": layers,
     "hidden_taskbar_monitors": hidden_taskbar_monitors,
     "window_homes_enabled": window_homes_enabled,
     "layer0_tiling_enabled": layer0_tiling_enabled,
+    "excluded_apps": excluded_apps,
     "window_homes": window_homes,
     "hotkeys": hotkeys,
     "stock_hotkeys": stock_hotkeys,
     "presets": preset_summaries,
   })
   .to_string()
+}
+
+fn is_ignore_rule(rule: &serde_yaml::Value) -> bool {
+  rule
+    .get("commands")
+    .and_then(|v| v.as_sequence())
+    .is_some_and(|cmds| {
+      cmds.len() == 1 && cmds[0].as_str().is_some_and(|s| s.trim() == "ignore")
+    })
+}
+
+fn simple_excluded_process(entry: &serde_yaml::Value) -> Option<String> {
+  let map = entry.as_mapping()?;
+  if map.len() != 1 {
+    return None;
+  }
+  let wp = map.get(&serde_yaml::Value::String("window_process".to_string()))?;
+  let wp_map = wp.as_mapping()?;
+  if wp_map.len() != 1 {
+    return None;
+  }
+  wp_map
+    .get(&serde_yaml::Value::String("equals".to_string()))
+    .and_then(|v| v.as_str())
+    .map(|s| s.trim().to_string())
+    .filter(|s| !s.is_empty())
+}
+
+fn extract_excluded_apps(doc: &serde_yaml::Value) -> Vec<String> {
+  let mut apps: Vec<String> = Vec::new();
+  if let Some(rules) = doc.get("window_rules").and_then(|v| v.as_sequence()) {
+    for rule in rules {
+      if !is_ignore_rule(rule) {
+        continue;
+      }
+      if let Some(matches) = rule.get("match").and_then(|v| v.as_sequence()) {
+        for m in matches {
+          if let Some(proc_name) = simple_excluded_process(m) {
+            if !apps.iter().any(|a| a.eq_ignore_ascii_case(&proc_name)) {
+              apps.push(proc_name);
+            }
+          }
+        }
+      }
+    }
+  }
+  apps
 }
 
 fn save_to_config(
@@ -742,6 +795,84 @@ fn save_to_config(
     serde_yaml::Value::String("keybindings".to_string()),
     serde_yaml::Value::Sequence(new_kbs),
   );
+
+  // 3. Update simple `window_process.equals` ignore rules while preserving all
+  //    complex/regex window rules untouched.
+  if let Some(apps) = &payload.excluded_apps {
+    let rules_key = serde_yaml::Value::String("window_rules".to_string());
+    let mut new_rules = Vec::new();
+
+    let mut clean_apps: Vec<String> = Vec::new();
+    for app in apps {
+      let trimmed = app.trim().strip_suffix(".exe").unwrap_or(app.trim());
+      if !trimmed.is_empty()
+        && !clean_apps.iter().any(|a| a.eq_ignore_ascii_case(trimmed))
+      {
+        clean_apps.push(trimmed.to_string());
+      }
+    }
+
+    if !clean_apps.is_empty() {
+      let match_seq: Vec<serde_yaml::Value> = clean_apps
+        .into_iter()
+        .map(|app| {
+          let mut eq = serde_yaml::Mapping::new();
+          eq.insert(
+            serde_yaml::Value::String("equals".to_string()),
+            serde_yaml::Value::String(app),
+          );
+          let mut wp = serde_yaml::Mapping::new();
+          wp.insert(
+            serde_yaml::Value::String("window_process".to_string()),
+            serde_yaml::Value::Mapping(eq),
+          );
+          serde_yaml::Value::Mapping(wp)
+        })
+        .collect();
+      let mut ignore_rule = serde_yaml::Mapping::new();
+      ignore_rule.insert(
+        serde_yaml::Value::String("commands".to_string()),
+        serde_yaml::Value::Sequence(vec![serde_yaml::Value::String(
+          "ignore".to_string(),
+        )]),
+      );
+      ignore_rule.insert(
+        serde_yaml::Value::String("match".to_string()),
+        serde_yaml::Value::Sequence(match_seq),
+      );
+      new_rules.push(serde_yaml::Value::Mapping(ignore_rule));
+    }
+
+    if let Some(existing_rules) = root.get(&rules_key).and_then(|v| v.as_sequence()) {
+      for rule in existing_rules {
+        if !is_ignore_rule(rule) {
+          new_rules.push(rule.clone());
+          continue;
+        }
+        let Some(matches) = rule.get("match").and_then(|v| v.as_sequence()) else {
+          new_rules.push(rule.clone());
+          continue;
+        };
+        let remaining: Vec<serde_yaml::Value> = matches
+          .iter()
+          .filter(|m| simple_excluded_process(m).is_none())
+          .cloned()
+          .collect();
+        if !remaining.is_empty() {
+          let mut cloned = rule.clone();
+          if let Some(map) = cloned.as_mapping_mut() {
+            map.insert(
+              serde_yaml::Value::String("match".to_string()),
+              serde_yaml::Value::Sequence(remaining),
+            );
+          }
+          new_rules.push(cloned);
+        }
+      }
+    }
+
+    root.insert(rules_key, serde_yaml::Value::Sequence(new_rules));
+  }
 
   let out = serde_yaml::to_string(&doc).map_err(|e| e.to_string())?;
   let tmp = config_path.with_extension("yaml.tmp");

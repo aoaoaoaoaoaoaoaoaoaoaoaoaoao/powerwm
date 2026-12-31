@@ -613,6 +613,7 @@
   <div class="nav-group" id="mainNav">
     <button class="nav-item active" data-tab="layers">Zones</button>
     <button class="nav-item" data-tab="taskbar">Taskbar</button>
+    <button class="nav-item" data-tab="exclusions">Exclusions</button>
     <button class="nav-item" data-tab="hotkeys">Hotkeys</button>
     <button class="nav-item" data-tab="presets">Homes &amp; Presets</button>
   </div>
@@ -698,6 +699,20 @@
     <h1 class="page-title">Taskbar</h1>
     <div class="page-sub" style="margin-bottom:18px;">Choose which displays show the Windows taskbar. Hidden taskbars are always restored when PowerWM exits.</div>
     <div id="taskbarList"></div>
+  </section>
+
+  <!-- EXCLUSIONS PAGE -->
+  <section id="tab-exclusions" class="page-std hidden">
+    <h1 class="page-title">Exclusions</h1>
+    <div class="page-sub" style="margin-bottom:14px;">Excluded apps are completely ignored by PowerWM (never snapped, tiled, or moved). Other regex rules in config.yaml are preserved untouched.</div>
+    <div class="win-row">
+      <input type="text" id="exclInput" placeholder="Process name (e.g. mpv, Pictus, obs64)" style="flex:1;max-width:320px;" />
+      <button class="btn primary" id="addExclBtn">Add app</button>
+    </div>
+    <div class="section-head">Excluded apps</div>
+    <div id="exclList"></div>
+    <div class="section-head" id="openAppsHead">Currently open apps</div>
+    <div class="seg-group" id="openAppsChips" style="margin-top:4px;"></div>
   </section>
 
   <!-- HOTKEYS PAGE -->
@@ -1419,7 +1434,7 @@ document.querySelectorAll('#mainNav button').forEach(btn => {
     document.querySelectorAll('#mainNav button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const t = btn.dataset.tab;
-    ['layers', 'taskbar', 'hotkeys', 'presets'].forEach(id => {
+    ['layers', 'taskbar', 'exclusions', 'hotkeys', 'presets'].forEach(id => {
       document.getElementById('tab-' + id).classList.toggle('hidden', id !== t);
     });
     document.getElementById('zoneSidebarControls').classList.toggle('hidden', t !== 'layers');
@@ -1555,12 +1570,81 @@ document.getElementById('savePresetBtn').onclick = async () => {
   } else { showToast('Error: ' + data.error); }
 };
 
+function addExcludedApp(raw) {
+  const name = (raw || '').trim().replace(/\.exe$/i, '');
+  if (!name) return;
+  if (!Array.isArray(appState.excluded_apps)) appState.excluded_apps = [];
+  if (appState.excluded_apps.some(a => a.toLowerCase() === name.toLowerCase())) {
+    showToast(`${name} is already excluded`);
+    return;
+  }
+  appState.excluded_apps.push(name);
+  markDirty();
+  renderExclusions();
+}
+
+function renderExclusions() {
+  const list = document.getElementById('exclList');
+  list.innerHTML = '';
+  const items = appState.excluded_apps || [];
+  if (items.length === 0) {
+    list.innerHTML = '<div class="win-row-sub" style="padding:4px 2px;">No excluded apps yet.</div>';
+  } else {
+    items.forEach((app, idx) => {
+      const row = document.createElement('div');
+      row.className = 'win-row';
+      const info = document.createElement('div');
+      info.className = 'win-row-main';
+      info.innerHTML = `<span class="win-row-title">${app}</span><span class="win-row-sub">window_process.equals: ${app}</span>`;
+      const rm = document.createElement('button');
+      rm.className = 'btn danger';
+      rm.textContent = 'Remove';
+      rm.onclick = () => {
+        appState.excluded_apps.splice(idx, 1);
+        markDirty();
+        renderExclusions();
+      };
+      row.appendChild(info);
+      row.appendChild(rm);
+      list.appendChild(row);
+    });
+  }
+
+  const chips = document.getElementById('openAppsChips');
+  const head = document.getElementById('openAppsHead');
+  chips.innerHTML = '';
+  const open = (appState.open_apps || []).filter(
+    a => !items.some(ex => ex.toLowerCase() === a.toLowerCase())
+  );
+  head.classList.toggle('hidden', open.length === 0);
+  chips.classList.toggle('hidden', open.length === 0);
+  for (const app of open) {
+    const b = document.createElement('button');
+    b.textContent = '+ ' + app;
+    b.onclick = () => addExcludedApp(app);
+    chips.appendChild(b);
+  }
+}
+
+document.getElementById('addExclBtn').onclick = () => {
+  const inp = document.getElementById('exclInput');
+  addExcludedApp(inp.value);
+  inp.value = '';
+};
+document.getElementById('exclInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('addExclBtn').click();
+  }
+});
+
 document.getElementById('saveBtn').onclick = async () => {
   const res = await apiPost('/api/save', {
     layers: appState.layers,
     hidden_taskbar_monitors: appState.hidden_taskbar_monitors || [],
     window_homes_enabled: appState.window_homes_enabled !== false,
     layer0_tiling_enabled: !!appState.layer0_tiling_enabled,
+    excluded_apps: appState.excluded_apps || [],
     hotkeys: appState.hotkeys,
   });
   const data = await res.json();
@@ -1581,6 +1665,7 @@ async function init() {
   renderMonitors();
   renderEditor();
   renderTaskbar();
+  renderExclusions();
   renderHotkeys();
   renderHomes();
   renderPresets();
