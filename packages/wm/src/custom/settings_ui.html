@@ -766,20 +766,37 @@ const FRAC_OPTS = [
   ['11/12', 11/12], ['1', 1],
 ];
 
+const isPortrait = (m) => (m.height || 1080) > (m.width || 1920);
+
 const QUICK_LAYOUTS = [
-  { name: 'Full', zones: () => [{ x: 0, y: 0, w: 1, h: 1 }] },
-  { name: 'Halves', zones: () => [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] },
-  { name: 'Thirds', zones: () => [{ x: 0, y: 0, w: 1/3, h: 1 }, { x: 1/3, y: 0, w: 1/3, h: 1 }, { x: 2/3, y: 0, w: 1/3, h: 1 }] },
-  { name: '2/3 | 1/3', zones: () => [{ x: 0, y: 0, w: 2/3, h: 1 }, { x: 2/3, y: 0, w: 1/3, h: 1 }] },
-  { name: '3/4 | 1/4', zones: () => [{ x: 0, y: 0, w: 0.75, h: 1 }, { x: 0.75, y: 0, w: 0.25, h: 1 }] },
-  { name: '2 Rows', zones: () => [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }] },
-  { name: '2×2', zones: () => [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
-  { name: '1 + 2', zones: () => [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
-  { name: '16:9', zones: (m) => {
+  { name: () => 'Full', zones: () => [{ x: 0, y: 0, w: 1, h: 1 }] },
+  { name: () => 'Halves', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }]
+    : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] },
+  { name: () => 'Thirds', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 1, h: 1/3 }, { x: 0, y: 1/3, w: 1, h: 1/3 }, { x: 0, y: 2/3, w: 1, h: 1/3 }]
+    : [{ x: 0, y: 0, w: 1/3, h: 1 }, { x: 1/3, y: 0, w: 1/3, h: 1 }, { x: 2/3, y: 0, w: 1/3, h: 1 }] },
+  { name: () => '2/3 | 1/3', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 1, h: 2/3 }, { x: 0, y: 2/3, w: 1, h: 1/3 }]
+    : [{ x: 0, y: 0, w: 2/3, h: 1 }, { x: 2/3, y: 0, w: 1/3, h: 1 }] },
+  { name: () => '3/4 | 1/4', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 1, h: 0.75 }, { x: 0, y: 0.75, w: 1, h: 0.25 }]
+    : [{ x: 0, y: 0, w: 0.75, h: 1 }, { x: 0.75, y: 0, w: 0.25, h: 1 }] },
+  { name: (m) => isPortrait(m) ? '2 Cols' : '2 Rows', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]
+    : [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }] },
+  { name: () => '2×2', zones: () => [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
+  { name: () => '1 + 2', zones: (m) => isPortrait(m)
+    ? [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }]
+    : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
+  { name: () => '16:9', zones: (m) => {
     const ww = m.work_width || m.width || 1920;
     const wh = m.work_height || m.height || 1080;
-    const targetW = wh * (16 / 9);
-    const w = Math.min(1, targetW / ww);
+    if (isPortrait(m)) {
+      const h = Math.min(1, (ww * 9 / 16) / wh);
+      return [{ x: 0, y: r4((1 - h) / 2), w: 1, h: r4(h) }];
+    }
+    const w = Math.min(1, (wh * 16 / 9) / ww);
     return [{ x: r4((1 - w) / 2), y: 0, w: r4(w), h: 1 }];
   }},
 ];
@@ -892,9 +909,10 @@ function renderMonitors() {
 function renderQuickLayouts() {
   const el = document.getElementById('quickLayouts');
   el.innerHTML = '';
+  const m = currentMonObj();
   for (const q of QUICK_LAYOUTS) {
     const b = document.createElement('button');
-    b.textContent = q.name;
+    b.textContent = q.name(m);
     b.onclick = () => {
       const lc = curLayerCfg();
       pushUndo(lc);
@@ -911,6 +929,7 @@ function renderQuickLayouts() {
 function renderEditor() {
   const m = currentMonObj();
   const lc = curLayerCfg();
+  renderQuickLayouts();
   document.getElementById('zoneTitle').textContent = `${monKind(m)} · ${LAYER_NAMES[selectedLayer]}`;
   document.getElementById('zoneSub').textContent = `${m.width} × ${m.height} (${m.hardware_id || shortName(m.name)}) — click and drag empty space to draw a zone.`;
 
