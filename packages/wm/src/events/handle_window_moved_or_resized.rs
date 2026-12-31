@@ -342,12 +342,21 @@ pub fn handle_window_moved_or_resized(
       }
       WindowState::Floating(_) => {
         if let WindowContainer::NonTilingWindow(window) = window {
-          update_floating_window_position(
-            &window,
-            frame_position,
-            &nearest_monitor,
-            state,
-          )?;
+          // Zone-snapped windows keep their exact zone `floating_placement`
+          // unless the user is actively dragging/resizing them. This prevents
+          // app-driven resize events (e.g. Zen/Firefox pressing `f` to toggle
+          // video fullscreen) from drifting/growing the window by shadow border
+          // pixels on every cycle.
+          let is_snapped_idle = window.active_drag().is_none()
+            && state.custom.snapped_windows.contains(&window.id());
+          if !is_snapped_idle {
+            update_floating_window_position(
+              &window,
+              frame_position,
+              &nearest_monitor,
+              state,
+            )?;
+          }
         }
       }
       _ => {}
@@ -370,16 +379,9 @@ pub fn update_floating_window_position(
     window.as_window_container()?
   );
 
-  // Subtract `total_border_delta` (including DWM `shadow_borders`) before
-  // storing `floating_placement`. `platform_sync` re-applies
-  // `total_border_delta` on redraw, so storing the raw OS frame causes windows
-  // like Zen/Firefox to grow by ~16×8px on every fullscreen/unfullscreen cycle.
-  let normalized_frame = window
-    .total_border_delta()
-    .map(|delta| frame_position.apply_delta(&delta.inverse(), None))
-    .unwrap_or(frame_position);
-  let remembered_frame = normalized_frame.clone();
-  window.set_floating_placement(normalized_frame);
+  // Update state with the new location of the floating window.
+  let remembered_frame = frame_position.clone();
+  window.set_floating_placement(frame_position);
   window.set_has_custom_floating_placement(true);
 
   if let Ok(wc) = window.as_window_container() {
