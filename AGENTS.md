@@ -1,4 +1,4 @@
-# AI.md — PowerWM Agent Guide
+# AGENTS.md — PowerWM Agent Guide
 
 Guide for AI coding assistants working on **PowerWM**, a Windows-first fork of [glzr-io/glazewm](https://github.com/glzr-io/glazewm) combining optional tiling with PowerToys FancyZones-style fraction zones, 4 independent hold-and-drop layers, Window Homes, and Layout Presets.
 
