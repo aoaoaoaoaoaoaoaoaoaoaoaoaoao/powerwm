@@ -39,8 +39,6 @@
   - **12 visual templates** (`Full`, `2/3 Columns`, `2/3 Rows`, `2/3 | 1/3`, `3/4 | 1/4`, `1 + 2 Right`, `2×2 Grid`, `Priority`, `Center 16:9`, `Overlap Stack`).
   - **Free-form fraction canvas:** Drag any zone body to move, resize from all 8 edges/corners, overlap freely, delete down to 0 zones (`×` / `Clear All`) to build from scratch, and snap cleanly to a selectable fraction grid (`1/2`, `1/3`, `1/4`, `1/6`, `1/8`, `1/12`). Hold `Shift` while dragging for freehand.
 
-![PowerWM Settings Fraction Editor Mockup](./docs/powerwm-editor.svg)
-
 - **Window Homes & Layout Presets**
   - Automatically remembers each window's monitor (by hardware ID), workspace, layer, and exact frame in `~/.glzr/glazewm/window_homes.json` (skips minimized windows on restart).
   - Toggle **Enable Window Homes**, inspect every saved home with its layer badge and dimensions, remove individual entries, or click **Reset All Homes** in **Settings → Presets & Homes**.
