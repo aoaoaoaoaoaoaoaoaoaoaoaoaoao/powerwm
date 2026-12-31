@@ -728,7 +728,7 @@ fn move_window_in_zone_layer(
     monitor_layer_zones(&current_monitor, cur_mon_idx, layer, config)
   {
     // Match the zone the window is currently closest to (center + size).
-    let (best_idx, best_score) = cur_zones
+    let Some((best_idx, best_score)) = cur_zones
       .iter()
       .enumerate()
       .map(|(i, r)| {
@@ -742,7 +742,9 @@ fn move_window_in_zone_layer(
         (i, dc + ds / 2)
       })
       .min_by_key(|(_, s)| *s)
-      .unwrap();
+    else {
+      return Ok(());
+    };
 
     // Already snapped to this zone (or close to it): step to the next zone
     // strictly in `direction` on this monitor.

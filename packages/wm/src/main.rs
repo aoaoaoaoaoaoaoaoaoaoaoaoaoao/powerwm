@@ -66,26 +66,59 @@ fn main() -> anyhow::Result<()> {
     let (event_loop, dispatcher) = EventLoop::new()?;
 
     let task_handle = std::thread::spawn(move || {
-      rt.block_on(async {
-        let start_res =
-          start_wm(config_path, verbosity, &dispatcher).await;
-
-        if let Err(err) = &start_res {
-          // If unable to start the WM, the error is fatal and a message
-          // dialog is shown.
-          tracing::error!("{:?}", err);
-          dispatcher.show_error_dialog("Fatal error", &err.to_string());
+      // Install a panic hook so release GUI builds (`windows_subsystem = "windows"`)
+      // always log the exact panic message, file/line, and backtrace to `errors.log`
+      // instead of dying silently while leaving the Settings UI port alive.
+      std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        let msg = format!("PANIC: {info}\n{bt}\n");
+        if let Some(path) = home::home_dir().map(|h| {
+          h.join(".glzr").join("glazewm").join("errors.log")
+        }) {
+          use std::io::Write;
+          if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+          }
+          if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+          {
+            let _ = f.write_all(msg.as_bytes());
+          }
         }
+        tracing::error!("{msg}");
+      }));
 
-        if let Err(err) = dispatcher.stop_event_loop() {
-          // Forcefully exit the process to ensure the event loop is
-          // stopped.
-          tracing::error!("Failed to stop event loop gracefully: {}", err);
-          process::exit(1);
+      let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        rt.block_on(async {
+          let start_res =
+            start_wm(config_path, verbosity, &dispatcher).await;
+
+          if let Err(err) = &start_res {
+            tracing::error!("{:?}", err);
+            dispatcher.show_error_dialog("Fatal error", &err.to_string());
+          }
+
+          start_res
+        })
+      }));
+
+      if let Err(err) = dispatcher.stop_event_loop() {
+        tracing::error!("Failed to stop event loop gracefully: {}", err);
+        process::exit(1);
+      }
+
+      match res {
+        Ok(start_res) => start_res,
+        Err(_) => {
+          dispatcher.show_error_dialog(
+            "PowerWM panicked",
+            "PowerWM hit an unexpected panic and logged the details to ~/.glzr/glazewm/errors.log.",
+          );
+          Err(anyhow::anyhow!("PowerWM panicked; see errors.log"))
         }
-
-        start_res
-      })
+      }
     });
 
     // Run event loop (blocks until shutdown). This must be on the main
