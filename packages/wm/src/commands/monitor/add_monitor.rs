@@ -78,12 +78,98 @@ pub fn move_bounded_workspaces_to_new_monitor(
     }
   }
 
-  // Make sure the monitor has at least one workspace. This will
-  // automatically prioritize bound workspace configs and fall back to the
-  // first available one if needed.
-  if monitor.child_count() == 0 {
-    activate_workspace(None, Some(monitor.clone()), state, config)?;
+  // Make sure the monitor has at least one workspace (borrowing an extra or
+  // synthesizing a temporary fallback if all configured ones are active).
+  ensure_monitor_has_workspace(monitor, state, config)?;
+
+  Ok(())
+}
+
+/// Guarantees that `monitor` has at least one workspace attached so sleep/wake
+/// and monitor reconnects never leave a monitor empty.
+pub fn ensure_monitor_has_workspace(
+  monitor: &Monitor,
+  state: &mut WmState,
+  config: &UserConfig,
+) -> anyhow::Result<()> {
+  if monitor.child_count() > 0 {
+    return Ok(());
   }
+
+  // 1. Normal path: activate a bound or unused configured workspace.
+  if activate_workspace(None, Some(monitor.clone()), state, config).is_ok() {
+    return Ok(());
+  }
+
+  // 2. Borrow an extra workspace from a monitor holding > 1 workspace
+  //    (preferring empty, non-displayed workspaces first).
+  let candidate = state
+    .monitors()
+    .into_iter()
+    .filter(|m| m.id() != monitor.id() && m.child_count() > 1)
+    .flat_map(|m| {
+      let displayed_id = m.displayed_workspace().map(|ws| ws.id());
+      m.workspaces().into_iter().map(move |ws| {
+        let is_empty = !ws.has_children();
+        let is_hidden = displayed_id != Some(ws.id());
+        ((is_empty as u8) * 2 + (is_hidden as u8), ws)
+      })
+    })
+    .max_by_key(|(score, _)| *score)
+    .map(|(_, ws)| ws);
+
+  if let Some(ws) = candidate {
+    tracing::warn!(
+      "No inactive workspace config left for monitor {monitor}; borrowing workspace '{}'.",
+      ws.config().name
+    );
+    move_workspace_to_monitor(&ws, monitor, state, config)?;
+    return Ok(());
+  }
+
+  // 3. Last resort: synthesize a temporary fallback workspace.
+  let active_names: std::collections::HashSet<String> = state
+    .workspaces()
+    .into_iter()
+    .map(|ws| ws.config().name)
+    .collect();
+  let mut next_num = config.value.workspaces.len() + 1;
+  let fallback_name = loop {
+    let candidate = next_num.to_string();
+    if !active_names.contains(&candidate) {
+      break candidate;
+    }
+    next_num += 1;
+  };
+
+  tracing::warn!(
+    "No workspace config available for monitor {monitor}; creating temporary workspace '{fallback_name}'."
+  );
+
+  let monitor_rect = monitor.to_rect()?;
+  let tiling_direction = if monitor_rect.height() > monitor_rect.width() {
+    wm_common::TilingDirection::Vertical
+  } else {
+    wm_common::TilingDirection::Horizontal
+  };
+  let fallback_ws = Workspace::new(
+    wm_common::WorkspaceConfig {
+      name: fallback_name,
+      display_name: None,
+      bind_to_monitor: None,
+      keep_alive: false,
+    },
+    config.value.gaps.clone(),
+    tiling_direction,
+  );
+  attach_container(
+    &fallback_ws.clone().into(),
+    &monitor.clone().into(),
+    None,
+  )?;
+  state.emit_event(WmEvent::WorkspaceActivated {
+    activated_workspace: fallback_ws.to_dto()?,
+  });
 
   Ok(())
 }

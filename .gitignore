@@ -17,3 +17,6 @@ out/
 # vi files
 .*.swp
 .*.swo
+
+# Local context notes (never commit)
+CONTEXT.md

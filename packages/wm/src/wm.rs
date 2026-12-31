@@ -434,6 +434,69 @@ impl WindowManager {
           _ => Ok(()),
         }
       }
+      InvokeCommand::MoveInLayer { layer, direction } => {
+        match subject_container.as_window_container() {
+          Ok(window) => crate::custom::layers::move_window_in_layer(
+            window, layer, direction, state, config,
+          ),
+          _ => Ok(()),
+        }
+      }
+      InvokeCommand::SavePreset { name } => {
+        crate::custom::homes::save_preset(name, state).map(|_| ())
+      }
+      InvokeCommand::ApplyPreset { name } => {
+        crate::custom::homes::apply_preset(name, state, config).map(|_| ())
+      }
+      InvokeCommand::RestoreOriginalSize => {
+        match subject_container.as_window_container() {
+          Ok(window) => {
+            state.custom.snapped_windows.remove(&window.id());
+            state.custom.window_layers.remove(&window.id());
+            crate::custom::homes::forget_home(&window, state);
+
+            let (orig_w, orig_h) = state
+              .custom
+              .original_sizes
+              .get(&window.id())
+              .copied()
+              .unwrap_or_else(|| {
+                let fp = window.floating_placement();
+                (fp.width().max(400), fp.height().max(300))
+              });
+
+            let floated = if matches!(window.state(), WindowState::Floating(_)) {
+              window
+            } else {
+              update_window_state(
+                window,
+                WindowState::Floating(FloatingStateConfig {
+                  centered: false,
+                  ..config.value.window_behavior.state_defaults.floating.clone()
+                }),
+                state,
+                config,
+              )?
+            };
+
+            if let Some(monitor) = floated.monitor() {
+              let work = monitor.native_properties().working_area;
+              let w = orig_w.clamp(100, work.width().max(100));
+              let h = orig_h.clamp(100, work.height().max(100));
+              let x = work.left + (work.width() - w) / 2;
+              let y = work.top + (work.height() - h) / 2;
+              floated.set_floating_placement(wm_platform::Rect::from_xy(
+                x, y, w, h,
+              ));
+              floated.set_has_custom_floating_placement(true);
+            }
+
+            state.pending_sync.queue_container_to_redraw(floated);
+            Ok(())
+          }
+          _ => Ok(()),
+        }
+      }
       InvokeCommand::MoveWorkspace { direction } => {
         let workspace =
           subject_container.workspace().context("No workspace.")?;
@@ -656,9 +719,15 @@ impl WindowManager {
               .unwrap_or(floating_defaults.shown_on_top),
           });
 
+          let next_state = window.toggled_state(target_state, config);
+          state.custom.snapped_windows.remove(&window.id());
+          state.custom.window_layers.remove(&window.id());
+          if matches!(next_state, WindowState::Tiling) {
+            crate::custom::homes::forget_home(&window, state);
+          }
           let window = update_window_state(
             window.clone(),
-            window.toggled_state(target_state, config),
+            next_state,
             state,
             config,
           )?;

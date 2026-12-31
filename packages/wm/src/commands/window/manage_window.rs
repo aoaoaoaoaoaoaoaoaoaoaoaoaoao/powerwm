@@ -54,6 +54,25 @@ pub fn manage_window(
   if let Some(window) = updated_window {
     info!("New window managed: {window}");
 
+    // Capture the window's initial spawn size before any tiling/layer rules
+    // resize it, so `restore-original-size` (Ctrl+Shift+Space) can recover it.
+    let init_frame = window.native_properties().frame;
+    if init_frame.width() > 50
+      && init_frame.height() > 50
+      && init_frame.left > -10_000
+      && init_frame.top > -10_000
+    {
+      state
+        .custom
+        .original_sizes
+        .insert(window.id(), (init_frame.width(), init_frame.height()));
+    }
+
+    // If this window has a saved "home" (window_homes.json), send it back to
+    // its saved monitor (by hardware ID), workspace, and zone/floating spot.
+    let window = crate::custom::homes::try_restore_home(&window, state, config)
+      .unwrap_or(window);
+
     state.emit_event(WmEvent::WindowManaged {
       managed_window: window.to_dto()?,
     });

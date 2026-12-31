@@ -34,9 +34,33 @@ pub fn handle_window_moved_or_resized_end(
   state: &mut WmState,
   config: &UserConfig,
 ) -> anyhow::Result<()> {
+  state.hide_drop_preview();
+
   let Some(active_drag) = window.active_drag() else {
     return Ok(());
   };
+
+  // Ctrl+Shift held -> free move (no layers, zones, or tiling snap).
+  // Alt/Shift/Ctrl held (or optional Layer 0 override) -> snap into zone.
+  // Otherwise fall through to stock upstream GlazeWM tiling drop.
+  if matches!(
+    active_drag.operation,
+    Some(wm_common::ActiveDragOperation::Move)
+  ) {
+    if crate::custom::layers::is_free_move_active()
+      && crate::custom::layers::handle_free_move_drop(window, state)?
+    {
+      return Ok(());
+    }
+
+    let was_tiling = !active_drag.is_from_floating
+      && matches!(window.state(), WindowState::Tiling);
+    if crate::custom::layers::try_handle_layer_drop(
+      window, was_tiling, state, config,
+    )? {
+      return Ok(());
+    }
+  }
 
   match &window {
     WindowContainer::NonTilingWindow(window) => {
@@ -98,7 +122,9 @@ pub fn handle_window_moved_or_resized_end(
         return Ok(());
       }
 
-      if active_drag.is_from_floating {
+      if active_drag.is_from_floating
+        && !state.custom.snapped_windows.contains(&window.id())
+      {
         update_floating_window_position(
           window,
           window.native_properties().frame,
@@ -107,8 +133,13 @@ pub fn handle_window_moved_or_resized_end(
         )?;
         window.set_active_drag(None);
       } else {
-        // Window is a temporary floating window that should be
-        // reverted back to tiling.
+        // Window is a temporary floating or zone-snapped window that should
+        // be reverted back to Layer 0 tiling.
+        state.custom.snapped_windows.remove(&window.id());
+        state.custom.window_layers.remove(&window.id());
+        if let Ok(wc) = window.as_window_container() {
+          crate::custom::homes::forget_home(&wc, state);
+        }
         let window = drop_as_tiling_window(window, state, config)?;
         window.set_active_drag(None);
       }

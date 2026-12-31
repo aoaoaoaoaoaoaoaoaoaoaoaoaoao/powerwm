@@ -18,6 +18,7 @@ use wm_platform::{Dispatcher, ThreadBound};
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 enum TrayMenuId {
+  Settings,
   ReloadConfig,
   ShowConfigFolder,
   #[cfg(target_os = "windows")]
@@ -29,6 +30,7 @@ enum TrayMenuId {
 impl Display for TrayMenuId {
   fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     match self {
+      TrayMenuId::Settings => write!(f, "settings"),
       TrayMenuId::ReloadConfig => write!(f, "reload_config"),
       TrayMenuId::ShowConfigFolder => write!(f, "show_config_folder"),
       #[cfg(target_os = "windows")]
@@ -46,6 +48,7 @@ impl FromStr for TrayMenuId {
 
   fn from_str(event: &str) -> Result<Self, Self::Err> {
     match event {
+      "settings" => Ok(Self::Settings),
       "show_config_folder" => Ok(Self::ShowConfigFolder),
       "reload_config" => Ok(Self::ReloadConfig),
       #[cfg(target_os = "windows")]
@@ -69,6 +72,7 @@ impl SystemTray {
   pub fn new(
     config_path: &Path,
     dispatcher: Dispatcher,
+    settings_port: Option<u16>,
   ) -> anyhow::Result<Self> {
     let (exit_tx, exit_rx) = mpsc::unbounded_channel();
     let (config_reload_tx, config_reload_rx) = mpsc::unbounded_channel();
@@ -112,6 +116,7 @@ impl SystemTray {
             &menu_event,
             &dispatcher,
             &config_path,
+            settings_port,
             &config_reload_tx,
             &exit_tx,
             &animations_enabled,
@@ -137,6 +142,13 @@ impl SystemTray {
     animations_enabled: bool,
     run_on_startup_enabled: bool,
   ) -> anyhow::Result<TrayIcon> {
+    let settings_item = MenuItem::with_id(
+      TrayMenuId::Settings,
+      "Settings...",
+      true,
+      None,
+    );
+
     let reload_config_item = MenuItem::with_id(
       TrayMenuId::ReloadConfig,
       "Reload config",
@@ -173,6 +185,7 @@ impl SystemTray {
 
     let tray_menu = Menu::new();
     tray_menu.append_items(&[
+      &settings_item,
       &reload_config_item,
       &config_dir_item,
       #[cfg(target_os = "windows")]
@@ -188,7 +201,7 @@ impl SystemTray {
 
     let tray_icon = TrayIconBuilder::new()
       .with_menu(Box::new(tray_menu))
-      .with_tooltip(format!("GlazeWM v{}", env!("VERSION_NUMBER")))
+      .with_tooltip(format!("PowerWM v{}", env!("VERSION_NUMBER")))
       .with_icon(icon)
       .build()?;
 
@@ -217,6 +230,7 @@ impl SystemTray {
     menu_id: &TrayMenuId,
     dispatcher: &Dispatcher,
     config_path: &Path,
+    settings_port: Option<u16>,
     config_reload_tx: &mpsc::UnboundedSender<()>,
     exit_tx: &mpsc::UnboundedSender<()>,
     // LINT: `animations_enabled` is only used on Windows.
@@ -227,6 +241,16 @@ impl SystemTray {
     tracing::info!("Processing tray menu event: {:?}", menu_id);
 
     match menu_id {
+      TrayMenuId::Settings => {
+        if let Some(port) = settings_port {
+          let url = format!("http://127.0.0.1:{port}/");
+          #[cfg(target_os = "windows")]
+          let _ = std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn();
+        }
+        Ok(())
+      }
       TrayMenuId::ShowConfigFolder => {
         dispatcher.open_file_explorer({
           #[cfg(target_os = "windows")]
@@ -282,10 +306,10 @@ fn auto_launch_instance() -> anyhow::Result<AutoLaunch> {
   let args: [&str; 0] = [];
 
   #[cfg(target_os = "windows")]
-  let instance = AutoLaunch::new("GlazeWM", &exe_path, &args);
+  let instance = AutoLaunch::new("PowerWM", &exe_path, &args);
 
   #[cfg(target_os = "macos")]
-  let instance = AutoLaunch::new("GlazeWM", &exe_path, false, &args);
+  let instance = AutoLaunch::new("PowerWM", &exe_path, false, &args);
 
   Ok(instance)
 }

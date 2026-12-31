@@ -157,8 +157,18 @@ fn windows_to_bring_to_front(
               WindowState::Floating(_) | WindowState::Tiling
             );
 
+            // Isolate zone-snapped layers in Z-order: clicking a window on
+            // Layer 1 only raises Layer 1 windows, never flashing Steam/
+            // Telegram/Explorer from Layer 2 or Layer 3!
+            let focused_layer =
+              state.custom.window_layers.get(&focused_descendant.id()).copied();
+            let window_layer =
+              state.custom.window_layers.get(&window.id()).copied();
+            let is_same_layer = focused_layer == window_layer;
+
             is_floating_or_tiling
               && window.state().is_same_state(&focused_descendant.state())
+              && is_same_layer
           })
           .collect(),
         None => vec![],

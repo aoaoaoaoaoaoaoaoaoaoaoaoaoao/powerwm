@@ -175,7 +175,7 @@ pub fn handle_window_moved_or_resized(
         is_from_floating: matches!(
           window.state(),
           WindowState::Floating(_)
-        ),
+        ) && !state.custom.snapped_windows.contains(&window.id()),
         #[cfg(target_os = "windows")]
         initial_position: old_frame_position.clone(),
         // The updated frame position is used here instead of the initial
@@ -371,8 +371,19 @@ pub fn update_floating_window_position(
   );
 
   // Update state with the new location of the floating window.
+  let remembered_frame = frame_position.clone();
   window.set_floating_placement(frame_position);
   window.set_has_custom_floating_placement(true);
+
+  if let Ok(wc) = window.as_window_container() {
+    let is_zone = state.custom.snapped_windows.contains(&wc.id());
+    crate::custom::homes::remember_home(
+      &wc,
+      &remembered_frame,
+      is_zone,
+      state,
+    );
+  }
 
   let monitor = window.monitor().context("No monitor.")?;
 
@@ -421,12 +432,22 @@ fn update_drag_state(
   }
 
   // Determine the drag operation if not already set.
+  let was_maximized = matches!(
+    window.state(),
+    WindowState::Fullscreen(FullscreenStateConfig {
+      maximized: true,
+      ..
+    })
+  );
   let is_move = if let Some(operation) = active_drag.operation {
     matches!(operation, ActiveDragOperation::Move)
   } else {
-    let is_move = *frame_position != active_drag.initial_position
-      && frame_position.height() == active_drag.initial_position.height()
-      && frame_position.width() == active_drag.initial_position.width();
+    // Dragging a maximized window restores it (changing width/height), so
+    // any frame change on a maximized window is always a Move, never a Resize.
+    let is_move = was_maximized
+      || (*frame_position != active_drag.initial_position
+        && frame_position.height() == active_drag.initial_position.height()
+        && frame_position.width() == active_drag.initial_position.width());
 
     let operation = if is_move {
       ActiveDragOperation::Move
@@ -479,11 +500,16 @@ fn update_drag_state(
         config,
       )?;
 
-      // `update_window_state` automatically adds the window for redraw,
-      // which we don't want in this case. However, for fullscreen windows,
-      // we do actually want it to be resized initially so that it's
-      // easier to move around while dragging.
-      if !is_fullscreen {
+      // `update_window_state` automatically adds the window for redraw.
+      // Dequeue redraw only when the window is already restored so we don't
+      // fight the user's cursor; keep redraw queued if it is fullscreen or
+      // still natively maximized so `platform_sync` unmaximizes it.
+      #[cfg(target_os = "windows")]
+      let is_natively_maximized =
+        window.native().is_maximized().unwrap_or(false);
+      #[cfg(not(target_os = "windows"))]
+      let is_natively_maximized = false;
+      if !is_fullscreen && !is_natively_maximized {
         state
           .pending_sync
           .dequeue_container_from_redraw(window.clone());
@@ -507,6 +533,14 @@ fn update_drag_state(
         }
       }
     }
+  }
+
+  // Show live drop preview for active layer (Alt/Shift/Ctrl) or stock
+  // Layer 0 tiling; hide preview during Ctrl+Shift free-move or resize.
+  if is_move {
+    crate::custom::layers::update_preview(window, state, config);
+  } else {
+    state.hide_drop_preview();
   }
 
   Ok(())

@@ -1,5 +1,5 @@
-use anyhow::Context;
 use wm_common::try_warn;
+use wm_platform::Rect;
 
 use crate::{
   commands::monitor::{
@@ -12,11 +12,46 @@ use crate::{
   wm_state::WmState,
 };
 
+struct SavedMonitorPlacement {
+  monitor_id: uuid::Uuid,
+  old_work: Rect,
+  old_frame: Rect,
+}
+
 pub fn handle_display_settings_changed(
   state: &mut WmState,
   config: &UserConfig,
 ) -> anyhow::Result<()> {
   tracing::info!("Display settings changed.");
+
+  // Snapshot each floating/snapped window's position relative to its current
+  // monitor BEFORE `update_monitor` overwrites monitor origins/resolutions.
+  // That way switching primary display (Ultrawide <-> 4K) translates every
+  // window by exact `(dx, dy)`, and changing resolution (3440x1440 <-> 16:9)
+  // scales it proportionally so nothing jumps or gets pushed off-screen.
+  let saved_placements: std::collections::HashMap<
+    uuid::Uuid,
+    SavedMonitorPlacement,
+  > = state
+    .windows()
+    .into_iter()
+    .filter(|w| w.has_custom_floating_placement())
+    .filter_map(|w| {
+      let mon = w.monitor()?;
+      let old_frame = w.floating_placement();
+      if old_frame.left < -10_000 || old_frame.top < -10_000 {
+        return None;
+      }
+      Some((
+        w.id(),
+        SavedMonitorPlacement {
+          monitor_id: mon.id(),
+          old_work: mon.native_properties().working_area,
+          old_frame,
+        },
+      ))
+    })
+    .collect();
 
   // Ignore the event if retrieval of the displays or their properties
   // fails (can happen transiently during sleep/wake).
@@ -70,15 +105,39 @@ pub fn handle_display_settings_changed(
   // when a new monitor is connected again.
   for monitor in pending_monitors {
     if state.monitors().len() > 1 {
-      remove_monitor(monitor, state, config)?;
+      if let Err(err) = remove_monitor(monitor, state, config) {
+        tracing::warn!("Failed to remove disconnected monitor: {err}");
+      }
     }
   }
 
   // Sort monitors by position.
   sort_monitors(&state.root_container)?;
 
+  // Re-apply per-monitor taskbar hiding and reclaim working area on updated
+  // monitors.
+  crate::custom::taskbar::sync_monitor_taskbars(state, config);
+
   for new_monitor in new_monitors {
-    move_bounded_workspaces_to_new_monitor(&new_monitor, state, config)?;
+    if let Err(err) =
+      move_bounded_workspaces_to_new_monitor(&new_monitor, state, config)
+    {
+      tracing::warn!("Failed to attach workspaces to new monitor: {err}");
+    }
+  }
+
+  // Safety net: ensure no existing monitor was left without a workspace after
+  // rapid sleep/wake display transitions.
+  for monitor in state.monitors() {
+    if monitor.child_count() == 0 {
+      if let Err(err) =
+        crate::commands::monitor::ensure_monitor_has_workspace(
+          &monitor, state, config,
+        )
+      {
+        tracing::warn!("Failed to ensure workspace on monitor: {err}");
+      }
+    }
   }
 
   for window in state.windows() {
@@ -86,10 +145,64 @@ pub fn handle_display_settings_changed(
     // all windows as needing a DPI adjustment (just in case).
     window.set_has_pending_dpi_adjustment(true);
 
-    // Need to update floating position of moved windows when a monitor is
-    // disconnected or if the primary display is changed. The primary
-    // display dictates the position of 0,0.
-    let workspace = window.workspace().context("No workspace.")?;
+    let Some(workspace) = window.workspace() else {
+      continue;
+    };
+    let Some(monitor) = window.monitor() else {
+      continue;
+    };
+
+    // If this window stayed on the same physical monitor, remap its frame
+    // relative to that monitor's updated `working_area`:
+    // - Same size, shifted origin (e.g. primary switched Ultrawide <-> 4K):
+    //   translate by exact `(dx, dy)` with zero rounding drift.
+    // - Different size (e.g. Ultrawide 3440x1440 <-> 16:9):
+    //   scale proportionally and keep inside the new working area.
+    if let Some(saved) = saved_placements.get(&window.id()) {
+      if saved.monitor_id == monitor.id() {
+        let new_work = monitor.native_properties().working_area;
+        if new_work == saved.old_work {
+          continue;
+        }
+        let remapped = if new_work.width() == saved.old_work.width()
+          && new_work.height() == saved.old_work.height()
+        {
+          let dx = new_work.left - saved.old_work.left;
+          let dy = new_work.top - saved.old_work.top;
+          Rect::from_xy(
+            saved.old_frame.left + dx,
+            saved.old_frame.top + dy,
+            saved.old_frame.width(),
+            saved.old_frame.height(),
+          )
+        } else {
+          let old_w = saved.old_work.width().max(1) as f64;
+          let old_h = saved.old_work.height().max(1) as f64;
+          let new_w = new_work.width().max(1) as f64;
+          let new_h = new_work.height().max(1) as f64;
+          let rx = (saved.old_frame.left - saved.old_work.left) as f64 / old_w;
+          let ry = (saved.old_frame.top - saved.old_work.top) as f64 / old_h;
+          let rw = saved.old_frame.width() as f64 / old_w;
+          let rh = saved.old_frame.height() as f64 / old_h;
+          let left = new_work.left + (rx * new_w).round() as i32;
+          let top = new_work.top + (ry * new_h).round() as i32;
+          let w = ((rw * new_w).round() as i32)
+            .clamp(50, new_work.width().max(50));
+          let h = ((rh * new_h).round() as i32)
+            .clamp(50, new_work.height().max(50));
+          let max_left = (new_work.right - w).max(new_work.left);
+          let max_top = (new_work.bottom - h).max(new_work.top);
+          Rect::from_xy(
+            left.clamp(new_work.left, max_left),
+            top.clamp(new_work.top, max_top),
+            w,
+            h,
+          )
+        };
+        window.set_floating_placement(remapped);
+        continue;
+      }
+    }
 
     let should_recenter = if window.has_custom_floating_placement() {
       let workspace_rect = workspace.to_rect()?;

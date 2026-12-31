@@ -96,6 +96,14 @@ pub struct GeneralConfig {
 
   /// Affects which windows get shown in the native Windows taskbar.
   pub show_all_in_taskbar: bool,
+
+  /// Per-monitor editable modifier layers (`default` / `alt` / `shift` / `ctrl`).
+  #[serde(default)]
+  pub layers: Vec<MonitorLayersConfig>,
+
+  /// Monitors whose native Windows taskbar should be hidden while PowerWM runs.
+  #[serde(default)]
+  pub hidden_taskbar_monitors: Vec<MonitorSelector>,
 }
 
 impl Default for GeneralConfig {
@@ -118,8 +126,103 @@ impl Default for GeneralConfig {
         }
       },
       show_all_in_taskbar: false,
+      layers: Vec::new(),
+      hidden_taskbar_monitors: Vec::new(),
     }
   }
+}
+
+/// Identifies a monitor by either 1-based left-to-right index or stable ID
+/// (`device_path`, `hardware_id`, or Windows adapter name like `DISPLAY2`).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum MonitorSelector {
+  Index(usize),
+  Name(String),
+}
+
+/// Horizontal split preset for a Top / Middle / Bottom band of a layer.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LayerBandPreset {
+  #[default]
+  Off,
+  Full,
+  Halves,
+  Thirds,
+  TwoThirdsOneThird,
+  OneThirdTwoThirds,
+  Quarters,
+  ThreeQuartersOneQuarter,
+  OneQuarterThreeQuarters,
+  #[serde(rename = "center_16_9")]
+  Center169,
+}
+
+/// Normalized custom zone rectangle inside a monitor's usable working area
+/// (`0.0..=1.0` fractions).
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LayerZoneRect {
+  pub x: f32,
+  pub y: f32,
+  pub w: f32,
+  pub h: f32,
+}
+
+fn layer_enabled_default() -> bool {
+  false
+}
+
+fn layer_color_default() -> String {
+  "#8dbcff".to_string()
+}
+
+/// Configuration for one modifier layer (`Default`, `Alt`, `Shift`, or `Ctrl`)
+/// on a single monitor.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct LayerBandsConfig {
+  #[serde(default = "layer_enabled_default")]
+  pub enabled: bool,
+  #[serde(default = "layer_color_default")]
+  pub color: String,
+  #[serde(default)]
+  pub top: LayerBandPreset,
+  #[serde(default)]
+  pub middle: LayerBandPreset,
+  #[serde(default)]
+  pub bottom: LayerBandPreset,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub zones: Vec<LayerZoneRect>,
+  #[serde(default)]
+  pub swap_occupied: bool,
+}
+
+impl Default for LayerBandsConfig {
+  fn default() -> Self {
+    Self {
+      enabled: false,
+      color: layer_color_default(),
+      top: LayerBandPreset::Off,
+      middle: LayerBandPreset::Off,
+      bottom: LayerBandPreset::Off,
+      zones: Vec::new(),
+      swap_occupied: false,
+    }
+  }
+}
+
+/// Editable hold-and-drop layers configured for a single monitor.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct MonitorLayersConfig {
+  pub monitor: MonitorSelector,
+  #[serde(default)]
+  pub default: LayerBandsConfig,
+  #[serde(default)]
+  pub alt: LayerBandsConfig,
+  #[serde(default)]
+  pub shift: LayerBandsConfig,
+  #[serde(default)]
+  pub ctrl: LayerBandsConfig,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

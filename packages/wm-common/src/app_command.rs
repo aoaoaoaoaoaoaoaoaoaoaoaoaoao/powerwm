@@ -160,6 +160,27 @@ pub enum InvokeCommand {
   Focus(InvokeFocusCommand),
   Ignore,
   Move(InvokeMoveCommand),
+  /// Moves the focused window inside `layer` (`tiling`, `alt`, `shift`, or
+  /// `ctrl`), wrapping across monitors when already at the edge.
+  MoveInLayer {
+    #[clap(long)]
+    layer: String,
+    #[clap(long)]
+    direction: Direction,
+  },
+  /// Snapshots open windows into a named layout preset (`presets.json`).
+  SavePreset {
+    #[clap(long)]
+    name: String,
+  },
+  /// Restores matching open windows to their saved positions from a preset.
+  ApplyPreset {
+    #[clap(long)]
+    name: String,
+  },
+  /// Restores the focused window to its initial spawn size as a centered
+  /// floating window (removing it from tiling or any layer zone).
+  RestoreOriginalSize,
   MoveWorkspace {
     #[clap(long)]
     direction: Direction,

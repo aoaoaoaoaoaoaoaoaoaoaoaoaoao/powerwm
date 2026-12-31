@@ -70,6 +70,10 @@ pub struct WmState {
   /// Whether the initial state has been populated.
   has_initialized: bool,
 
+  /// Consolidated state for PowerWM Phase 1 custom features (layers, drop
+  /// preview overlay, Settings UI port).
+  pub custom: crate::custom::CustomState,
+
   /// Sender for emitting WM-related events.
   event_tx: mpsc::UnboundedSender<WmEvent>,
 
@@ -95,10 +99,44 @@ impl WmState {
       is_paused: false,
       is_focus_synced: false,
       has_initialized: false,
+      custom: crate::custom::CustomState::default(),
       event_tx,
       exit_tx,
     }
   }
+
+  /// Displays or updates the translucent rounded drop-preview overlay.
+  #[cfg(target_os = "windows")]
+  pub fn show_drop_preview(
+    &mut self,
+    rect: &Rect,
+    style: wm_platform::DropPreviewStyle,
+  ) {
+    if self.custom.drop_preview.is_none() {
+      match wm_platform::NativeDropPreview::new() {
+        Ok(preview) => self.custom.drop_preview = Some(preview),
+        Err(err) => {
+          tracing::warn!("Failed to create drop preview overlay: {err}");
+          return;
+        }
+      }
+    }
+    if let Some(preview) = self.custom.drop_preview.as_mut() {
+      let _ = preview.show(rect, style);
+    }
+  }
+
+  /// Hides the translucent drop-preview overlay if visible.
+  #[cfg(target_os = "windows")]
+  pub fn hide_drop_preview(&mut self) {
+    if let Some(preview) = self.custom.drop_preview.as_mut() {
+      let _ = preview.hide();
+    }
+  }
+
+  /// No-op on non-Windows platforms.
+  #[cfg(not(target_os = "windows"))]
+  pub fn hide_drop_preview(&mut self) {}
 
   /// Populates the initial WM state by creating containers for all
   /// existing windows and monitors.

@@ -35,6 +35,7 @@ use crate::{
 };
 
 mod commands;
+mod custom;
 mod events;
 mod ipc_server;
 mod models;
@@ -123,10 +124,23 @@ async fn start_wm(
   // Parse and validate user config.
   let mut config = UserConfig::new(config_path)?;
 
+  // Start local Settings UI HTTP server (tray menu -> Settings...).
+  let (settings_cmd_tx, mut settings_cmd_rx) =
+    tokio::sync::mpsc::unbounded_channel();
+  let settings_server =
+    custom::settings_ui::start_server(config.path.clone(), settings_cmd_tx);
+  let settings_port = settings_server.as_ref().map(|(p, _)| *p);
+  let settings_live = settings_server.as_ref().map(|(_, s)| s.clone());
+
   // Add application icon to system tray.
-  let mut tray = SystemTray::new(&config.path, dispatcher.clone())?;
+  let mut tray = SystemTray::new(&config.path, dispatcher.clone(), settings_port)?;
 
   let mut wm = WindowManager::new(&mut config, dispatcher.clone())?;
+  wm.state.custom.settings_port = settings_port;
+  custom::taskbar::sync_monitor_taskbars(&mut wm.state, &config);
+  if let Some(ref live) = settings_live {
+    sync_settings_ui_snapshot(&wm, live);
+  }
 
   let mut ipc_server = IpcServer::start().await?;
 
@@ -152,6 +166,14 @@ async fn start_wm(
 
   // Start listening for platform events after populating initial state.
   let mut window_listener = WindowListener::new(dispatcher)?;
+  #[cfg(target_os = "windows")]
+  let (maximized_drag_tx, mut maximized_drag_rx) =
+    tokio::sync::mpsc::unbounded_channel();
+  #[cfg(target_os = "windows")]
+  let maximized_drag_hook =
+    wm_platform::MaximizedDragHook::new(dispatcher, maximized_drag_tx)?;
+  #[cfg(target_os = "windows")]
+  sync_maximized_drag_handles(&wm, &maximized_drag_hook);
   let mut display_listener = DisplayListener::new(dispatcher)?;
   let mut mouse_listener = MouseListener::new(
     if config.value.general.focus_follows_cursor {
@@ -271,6 +293,10 @@ async fn start_wm(
           )?;
         }
 
+        if matches!(wm_event, WmEvent::UserConfigChanged { .. }) {
+          custom::taskbar::sync_monitor_taskbars(&mut wm.state, &config);
+        }
+
         if let Err(err) = ipc_server.process_event(wm_event) {
           tracing::error!("{:?}", err);
         }
@@ -284,7 +310,35 @@ async fn start_wm(
           &mut config,
         ).map(|_| ())
       },
+      Some(drag_ev) = maximized_drag_rx.recv() => {
+        #[cfg(target_os = "windows")]
+        {
+          handle_maximized_drag_event(drag_ev, &mut wm, &config)
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+          let _ = drag_ev;
+          Ok(())
+        }
+      },
+      Some(cmd) = settings_cmd_rx.recv() => {
+        let res = wm.process_commands(
+          &vec![cmd],
+          None,
+          &mut config,
+        ).map(|_| ());
+        if let Some(ref live) = settings_live {
+          sync_settings_ui_snapshot(&wm, live);
+        }
+        res
+      },
     };
+
+    if let Some(ref live) = settings_live {
+      sync_settings_ui_snapshot(&wm, live);
+    }
+    #[cfg(target_os = "windows")]
+    sync_maximized_drag_handles(&wm, &maximized_drag_hook);
 
     if let Err(err) = res {
       tracing::error!("{:?}", err);
@@ -293,9 +347,191 @@ async fn start_wm(
   }
 
   tracing::info!("Window manager shutting down.");
+  custom::taskbar::restore_all_taskbars(&mut wm.state);
   wm.cleanup(&mut config, &mut ipc_server);
 
   Ok(())
+}
+
+/// Routes hook-driven maximized-titlebar drags into GlazeWM's layer drop
+/// preview and drop handler so holding Alt/Shift/Ctrl/Ctrl+Shift immediately
+/// snaps the window into a layer zone (or free-moves it).
+#[cfg(target_os = "windows")]
+fn handle_maximized_drag_event(
+  ev: wm_platform::MaximizedDragEvent,
+  wm: &mut WindowManager,
+  config: &UserConfig,
+) -> anyhow::Result<()> {
+  use crate::traits::WindowGetters;
+  use wm_common::{ActiveDrag, ActiveDragOperation, FloatingStateConfig, WindowState};
+
+  let hwnd = match ev {
+    wm_platform::MaximizedDragEvent::Started { hwnd }
+    | wm_platform::MaximizedDragEvent::Moved { hwnd }
+    | wm_platform::MaximizedDragEvent::Ended { hwnd } => hwnd,
+  };
+
+  let Some(window) = wm
+    .state
+    .windows()
+    .into_iter()
+    .find(|w| w.native().id().0 == hwnd)
+  else {
+    wm.state.hide_drop_preview();
+    return Ok(());
+  };
+
+  if wm.state.is_paused {
+    wm.state.hide_drop_preview();
+    return Ok(());
+  }
+
+  match ev {
+    wm_platform::MaximizedDragEvent::Started { .. } => {
+      let frame = window
+        .native()
+        .frame()
+        .unwrap_or_else(|_| window.native_properties().frame);
+      window.set_active_drag(Some(ActiveDrag {
+        operation: Some(ActiveDragOperation::Move),
+        is_from_floating: false,
+        initial_position: frame.clone(),
+      }));
+      let window = if !matches!(window.state(), WindowState::Floating(_)) {
+        let w = crate::commands::window::update_window_state(
+          window,
+          WindowState::Floating(FloatingStateConfig {
+            centered: false,
+            ..config.value.window_behavior.state_defaults.floating.clone()
+          }),
+          &mut wm.state,
+          config,
+        )?;
+        wm.state
+          .pending_sync
+          .dequeue_container_from_redraw(w.clone());
+        w
+      } else {
+        window
+      };
+      window.update_native_properties(|p| {
+        p.frame = frame;
+        p.is_maximized = false;
+      });
+      custom::layers::update_preview(&window, &mut wm.state, config);
+      Ok(())
+    }
+    wm_platform::MaximizedDragEvent::Moved { .. } => {
+      if let Ok(frame) = window.native().frame() {
+        window.update_native_properties(|p| p.frame = frame);
+      }
+      custom::layers::update_preview(&window, &mut wm.state, config);
+      Ok(())
+    }
+    wm_platform::MaximizedDragEvent::Ended { .. } => {
+      if let Ok(frame) = window.native().frame() {
+        window.update_native_properties(|p| {
+          p.frame = frame;
+          p.is_maximized = false;
+        });
+      }
+      crate::events::handle_window_moved_or_resized_end(
+        &window,
+        &mut wm.state,
+        config,
+      )?;
+      crate::commands::general::platform_sync(&mut wm.state, config)?;
+      Ok(())
+    }
+  }
+}
+
+/// Keeps the maximized-titlebar drag-restore hook aware of managed HWNDs.
+#[cfg(target_os = "windows")]
+fn sync_maximized_drag_handles(
+  wm: &WindowManager,
+  hook: &wm_platform::MaximizedDragHook,
+) {
+  use crate::traits::WindowGetters;
+  let handles: Vec<isize> = wm
+    .state
+    .windows()
+    .into_iter()
+    .map(|w| w.native().id().0)
+    .collect();
+  hook.update_managed_windows(&handles);
+}
+
+/// Refreshes monitor/app metadata exposed to the local Settings UI.
+fn sync_settings_ui_snapshot(
+  wm: &WindowManager,
+  live: &std::sync::Arc<
+    std::sync::RwLock<custom::settings_ui::UiLiveSnapshot>,
+  >,
+) {
+  use crate::traits::WindowGetters;
+
+  let mut monitors: Vec<_> = wm
+    .state
+    .monitors()
+    .into_iter()
+    .map(|m| {
+      let p = m.native_properties();
+      #[cfg(target_os = "windows")]
+      let is_primary = m.native().is_primary().unwrap_or(false);
+      #[cfg(not(target_os = "windows"))]
+      let is_primary = false;
+      #[cfg(target_os = "windows")]
+      let (hardware_id, device_path) = (p.hardware_id, p.device_path);
+      #[cfg(not(target_os = "windows"))]
+      let (hardware_id, device_path): (Option<String>, Option<String>) =
+        (None, None);
+      (
+        p.bounds.left,
+        p.device_name,
+        hardware_id,
+        device_path,
+        p.bounds.width(),
+        p.bounds.height(),
+        p.working_area.width(),
+        p.working_area.height(),
+        is_primary,
+      )
+    })
+    .collect();
+  monitors.sort_by_key(|(left, _, _, _, _, _, _, _, _)| *left);
+  let monitors = monitors
+    .into_iter()
+    .enumerate()
+    .map(|(i, (_, name, hardware_id, device_path, width, height, work_width, work_height, is_primary))| {
+      custom::settings_ui::UiMonitorInfo {
+        index: i + 1,
+        name,
+        hardware_id,
+        device_path,
+        width,
+        height,
+        work_width,
+        work_height,
+        is_primary,
+      }
+    })
+    .collect();
+
+  let mut open_apps: Vec<String> = wm
+    .state
+    .windows()
+    .into_iter()
+    .map(|w| w.native_properties().process_name)
+    .filter(|n| !n.is_empty())
+    .collect();
+  open_apps.sort_by_key(|a| a.to_ascii_lowercase());
+  open_apps.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+
+  if let Ok(mut guard) = live.write() {
+    guard.monitors = monitors;
+    guard.open_apps = open_apps;
+  }
 }
 
 /// Initialize logging with the specified verbosity level.
@@ -343,7 +579,7 @@ fn start_watcher_process() -> anyhow::Result<tokio::process::Child, Error>
   let watcher_path = env::current_exe()?
     .parent()
     .context("Failed to resolve path to the watcher process.")?
-    .join("glazewm-watcher");
+    .join("powerwm-watcher");
 
   Command::new(&watcher_path)
     .spawn()
