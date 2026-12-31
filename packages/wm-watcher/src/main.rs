@@ -50,6 +50,11 @@ async fn main() -> anyhow::Result<()> {
         let _ =
           window.set_transparency(&OpacityValue::from_alpha(u8::MAX));
       }
+
+      // Restore any native Windows taskbars hidden by PowerWM.
+      for (tb_hwnd, _) in wm_platform::all_taskbars() {
+        wm_platform::set_taskbar_visible(tb_hwnd, true);
+      }
     }
   }
 

@@ -1517,4 +1517,40 @@ mod tests {
     let far = resolve_custom_zone_rect(&zones, &Point { x: 50, y: 800 }, &bounds, 0).unwrap();
     assert_eq!(far, Rect::from_ltrb(0, 0, 500, 1000));
   }
+
+  #[test]
+  fn inner_gap_splits_shared_edge_between_adjacent_zones() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 500);
+    let zones = [zone(0.0, 0.0, 0.5, 1.0), zone(0.5, 0.0, 0.5, 1.0)];
+    let left = resolve_custom_zone_rect(&zones, &Point { x: 100, y: 250 }, &bounds, 10).unwrap();
+    let right = resolve_custom_zone_rect(&zones, &Point { x: 900, y: 250 }, &bounds, 10).unwrap();
+    assert_eq!(left, Rect::from_ltrb(0, 0, 495, 500));
+    assert_eq!(right, Rect::from_ltrb(505, 0, 1000, 500));
+  }
+
+  #[test]
+  fn nested_two_zones_pick_smaller_on_top_and_larger_on_bottom() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 1000);
+    let zones = [zone(0.0, 0.0, 1.0, 1.0), zone(0.2, 0.2, 0.6, 0.6)];
+    let top = resolve_custom_zone_rect(&zones, &Point { x: 500, y: 300 }, &bounds, 0).unwrap();
+    let bottom = resolve_custom_zone_rect(&zones, &Point { x: 500, y: 700 }, &bounds, 0).unwrap();
+    assert_eq!(top, Rect::from_ltrb(200, 200, 800, 800));
+    assert_eq!(bottom, Rect::from_ltrb(0, 0, 1000, 1000));
+  }
+
+  #[test]
+  fn gap_cursor_falls_back_to_nearest_zone() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 500);
+    let zones = [zone(0.0, 0.0, 0.4, 1.0), zone(0.6, 0.0, 0.4, 1.0)];
+    let near_left = resolve_custom_zone_rect(&zones, &Point { x: 420, y: 250 }, &bounds, 0).unwrap();
+    let near_right = resolve_custom_zone_rect(&zones, &Point { x: 580, y: 250 }, &bounds, 0).unwrap();
+    assert_eq!(near_left, Rect::from_ltrb(0, 0, 400, 500));
+    assert_eq!(near_right, Rect::from_ltrb(600, 0, 1000, 500));
+  }
+
+  #[test]
+  fn empty_zone_list_returns_none() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 500);
+    assert!(resolve_custom_zone_rect(&[], &Point { x: 100, y: 100 }, &bounds, 0).is_none());
+  }
 }

@@ -648,4 +648,35 @@ mod tests {
     assert!(zen.is_zone);
     assert_eq!(zen.layer_id, Some(1));
   }
+
+  #[test]
+  fn normalize_homes_lowercases_process_and_ignores_empty_process() {
+    let mut raw = HashMap::new();
+    raw.insert("Telegram|QtClass|*".to_string(), sample_home(true, Some(3)));
+    raw.insert("|OrphanClass|*".to_string(), sample_home(true, Some(1)));
+
+    let cleaned = normalize_homes(raw);
+    assert_eq!(cleaned.len(), 1);
+    assert!(cleaned.contains_key("telegram|QtClass|*"));
+  }
+
+  #[test]
+  fn normalize_homes_preserves_layer_id_over_none_regardless_of_order() {
+    let mut raw = HashMap::new();
+    raw.insert(
+      "code|Chrome_WidgetWin_1|file_a.rs".to_string(),
+      sample_home(true, Some(2)),
+    );
+    raw.insert(
+      "code|Chrome_WidgetWin_1|file_b.rs".to_string(),
+      sample_home(true, None),
+    );
+
+    let cleaned = normalize_homes(raw);
+    assert_eq!(cleaned.len(), 1);
+    assert_eq!(
+      cleaned.get("code|Chrome_WidgetWin_1|*").unwrap().layer_id,
+      Some(2)
+    );
+  }
 }

@@ -3,8 +3,12 @@ use std::{
   io::{Read, Write},
   net::{TcpListener, TcpStream},
   path::PathBuf,
-  sync::{Arc, RwLock},
+  sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc, RwLock,
+  },
   thread,
+  time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
@@ -85,14 +89,30 @@ pub fn start_server(
   let csrf_token = Arc::new(uuid::Uuid::new_v4().to_string());
   let live = Arc::new(RwLock::new(UiLiveSnapshot::default()));
   let live_clone = Arc::clone(&live);
+  let active_conns = Arc::new(AtomicUsize::new(0));
 
   thread::spawn(move || {
     for stream in listener.incoming().flatten() {
+      if active_conns.load(Ordering::Acquire) >= MAX_CONCURRENT_CONNS {
+        drop(stream);
+        continue;
+      }
+      let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+      let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+      active_conns.fetch_add(1, Ordering::AcqRel);
+      let conns = Arc::clone(&active_conns);
       let cfg = config_path.clone();
       let live_ref = Arc::clone(&live_clone);
       let tx = cmd_tx.clone();
       let token = Arc::clone(&csrf_token);
       thread::spawn(move || {
+        struct ConnGuard(Arc<AtomicUsize>);
+        impl Drop for ConnGuard {
+          fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::AcqRel);
+          }
+        }
+        let _guard = ConnGuard(conns);
         handle_client(stream, &cfg, &live_ref, &tx, port, &token);
       });
     }
@@ -131,6 +151,7 @@ pub fn open_in_browser(port: u16) {
   }
 }
 
+const MAX_CONCURRENT_CONNS: usize = 16;
 const MAX_HEADER_BYTES: usize = 65_536;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 
