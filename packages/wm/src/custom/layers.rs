@@ -226,16 +226,37 @@ fn resolve_custom_zone_rect(
     .iter()
     .filter(|z| z.w > 0.001 && z.h > 0.001);
 
-  // Prefer the smallest zone containing the cursor (handles nested/overlapping
-  // zones cleanly).
-  let containing = valid
+  // Collect all zones containing the cursor. When multiple zones overlap,
+  // partition the overlap vertically so every zone is reachable (PowerToys-style):
+  // top bands pick smaller zones (e.g. left/right halves) and bottom bands pick
+  // larger zones (e.g. centered 16:9 spanning across them).
+  let mut hits: Vec<&LayerZoneRect> = valid
     .clone()
     .filter(|z| nx >= z.x && nx <= z.x + z.w && ny >= z.y && ny <= z.y + z.h)
-    .min_by(|a, b| {
+    .collect();
+
+  let containing = if hits.len() == 1 {
+    Some(hits[0])
+  } else if hits.len() > 1 {
+    hits.sort_by(|a, b| {
       (a.w * a.h)
         .partial_cmp(&(b.w * b.h))
         .unwrap_or(std::cmp::Ordering::Equal)
+        .then_with(|| a.x.partial_cmp(&b.x).unwrap_or(std::cmp::Ordering::Equal))
+        .then_with(|| a.y.partial_cmp(&b.y).unwrap_or(std::cmp::Ordering::Equal))
     });
+    let overlap_y0 = hits.iter().map(|z| z.y).fold(f32::NEG_INFINITY, f32::max);
+    let overlap_y1 = hits
+      .iter()
+      .map(|z| z.y + z.h)
+      .fold(f32::INFINITY, f32::min);
+    let span = (overlap_y1 - overlap_y0).max(0.001);
+    let rel_y = ((ny - overlap_y0) / span).clamp(0.0, 0.9999);
+    let idx = (rel_y * hits.len() as f32).floor() as usize;
+    Some(hits[idx.min(hits.len() - 1)])
+  } else {
+    None
+  };
 
   // Fallback to the nearest zone when hovering inside a gap.
   let chosen = containing.or_else(|| {
