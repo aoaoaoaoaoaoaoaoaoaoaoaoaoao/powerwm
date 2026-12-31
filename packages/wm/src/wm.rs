@@ -460,9 +460,10 @@ impl WindowManager {
               .original_sizes
               .get(&window.id())
               .copied()
+              .filter(|&(w, h)| w >= 200 && h >= 150)
               .unwrap_or_else(|| {
                 let fp = window.floating_placement();
-                (fp.width().max(400), fp.height().max(300))
+                (fp.width().max(800), fp.height().max(600))
               });
 
             let floated = if matches!(window.state(), WindowState::Floating(_)) {

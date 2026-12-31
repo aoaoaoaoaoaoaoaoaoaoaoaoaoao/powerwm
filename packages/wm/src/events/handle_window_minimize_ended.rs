@@ -3,8 +3,10 @@ use wm_common::{try_warn, WindowState};
 use wm_platform::NativeWindow;
 
 use crate::{
-  commands::window::update_window_state, traits::WindowGetters,
-  user_config::UserConfig, wm_state::WmState,
+  commands::window::update_window_state,
+  traits::{CommonGetters, WindowGetters},
+  user_config::UserConfig,
+  wm_state::WmState,
 };
 
 pub fn handle_window_minimize_ended(
@@ -29,7 +31,30 @@ pub fn handle_window_minimize_ended(
         .prev_state()
         .unwrap_or(WindowState::default_from_config(&config.value));
 
-      update_window_state(window.clone(), target_state, state, config)?;
+      let restored =
+        update_window_state(window.clone(), target_state, state, config)?;
+
+      // If this window was minimized when PowerWM started, record its real
+      // size now and restore any saved zone home.
+      if !state.custom.original_sizes.contains_key(&restored.id()) {
+        if let Ok(frame) = restored.native().frame() {
+          if frame.width() > 120
+            && frame.height() > 100
+            && frame.left > -10_000
+            && frame.top > -10_000
+          {
+            state
+              .custom
+              .original_sizes
+              .insert(restored.id(), (frame.width(), frame.height()));
+          }
+        }
+      }
+
+      if !state.custom.snapped_windows.contains(&restored.id()) {
+        let _ =
+          crate::custom::homes::try_restore_home(&restored, state, config);
+      }
     }
   }
 

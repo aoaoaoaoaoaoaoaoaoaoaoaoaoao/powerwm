@@ -56,9 +56,12 @@ pub fn manage_window(
 
     // Capture the window's initial spawn size before any tiling/layer rules
     // resize it, so `restore-original-size` (Ctrl+Shift+Space) can recover it.
-    let init_frame = window.native_properties().frame;
-    if init_frame.width() > 50
-      && init_frame.height() > 50
+    // Skip minimized/hidden windows whose OS frame is a tiny stub.
+    let props = window.native_properties();
+    let init_frame = props.frame;
+    if !props.is_minimized
+      && init_frame.width() > 120
+      && init_frame.height() > 100
       && init_frame.left > -10_000
       && init_frame.top > -10_000
     {

@@ -28,7 +28,8 @@
 - **4 Independent Hold-and-Drop Layers**
   - **Layer 0 (`Default`, Blue `#8dbcff`):** **Optional and off by default.** When off (along with `initial_state: floating`), opening and dragging windows behaves like normal Windows (free-floating, no snapping) until you hold `Alt`, `Shift`, or `Ctrl`. Turn **Enable Layer 0 tiling** on in **Settings → Zones & Layers → Layer 0** (or enable custom Layer 0 zones) whenever you want tiling.
   - **Layer 1 (`Alt`, Green `#4ee0a8`):** Custom fraction zones. Pure `Alt` is reserved exclusively for Layer 1.
-  - **Layer 2 (`Shift`, Yellow `#ffc864`):** Custom fraction zones (e.g. centered `16:9` calculated against usable working area minus taskbar).
+  - **Layer 2 (`Shift`, Yellow `#ffc864`):** Custom fraction zones (e.g. centered `16:9` overlapping two `1/2` halves — calculated against usable working area minus taskbar).
+  - **Overlapping zone selection:** When zones overlap (like `16:9` centered over left/right `1/2`), PowerWM splits the overlap vertically (PowerToys-style): drag into the **top half** for the smaller zones (`1/2`) and the **bottom half** for the larger zone (`16:9`).
   - **Layer 3 (`Ctrl`, Purple `#be78ff`):** Custom fraction zones.
   - **Same-layer swaps:** `Auto-swap occupied zones` (`swap_occupied`) only swaps windows on the **same** layer. Uncheck it to allow free overlapping inside that layer.
   - **No batch-raising surprises:** Clicking a window only raises that window itself — it never pulls untouched sibling windows or other layers to the front.
