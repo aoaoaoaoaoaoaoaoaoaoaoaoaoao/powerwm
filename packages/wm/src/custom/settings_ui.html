@@ -680,6 +680,7 @@
       <div class="bar-row">
         <div class="sel-readout" id="selReadout"></div>
         <div class="row-actions">
+          <button class="btn primary" id="addZoneBtn" title="Add a new zone">+ Add zone</button>
           <button class="btn" id="splitVBtn" title="Split selected zone left/right">Split L/R</button>
           <button class="btn" id="splitHBtn" title="Split selected zone top/bottom">Split T/B</button>
           <button class="btn" id="dupZoneBtn">Duplicate</button>
@@ -1446,6 +1447,15 @@ document.querySelectorAll('#gridSeg button').forEach(btn => {
     renderCanvas();
   };
 });
+
+document.getElementById('addZoneBtn').onclick = () => {
+  const lc = curLayerCfg();
+  pushUndo(lc);
+  const off = (lc.zones.length % 5) * 0.04;
+  lc.zones.push({ x: r4(0.2 + off), y: r4(0.2 + off), w: 0.5, h: 0.5 });
+  selectedZoneIdx = lc.zones.length - 1;
+  markDirty(); renderCanvas(); renderReadout();
+};
 
 document.getElementById('splitVBtn').onclick = () => {
   const lc = curLayerCfg();
