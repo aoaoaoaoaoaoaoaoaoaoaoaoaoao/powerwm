@@ -581,9 +581,23 @@ fn start_watcher_process() -> anyhow::Result<tokio::process::Child, Error>
     .context("Failed to resolve path to the watcher process.")?
     .join("powerwm-watcher");
 
-  Command::new(&watcher_path)
-    .spawn()
-    .context("Failed to start watcher process.")
+  // Explicitly redirect all stdio to null so Windows sets
+  // `bInheritHandles = FALSE` in `CreateProcessW`. This prevents
+  // `powerwm-watcher.exe` from inheriting listening socket handles (ports
+  // 6123/6124) and causing `os error 10048` if `powerwm.exe` dies abnormally.
+  let mut cmd = Command::new(&watcher_path);
+  cmd
+    .stdin(std::process::Stdio::null())
+    .stdout(std::process::Stdio::null())
+    .stderr(std::process::Stdio::null());
+
+  #[cfg(target_os = "windows")]
+  {
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+  }
+
+  cmd.spawn().context("Failed to start watcher process.")
 }
 
 /// Updates the current process' PATH by querying the login shell.
