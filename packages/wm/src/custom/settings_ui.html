@@ -66,28 +66,34 @@
   nav button:hover { color: var(--text); background: var(--surface-2); }
   nav button.active { background: var(--surface-3); color: var(--text); border-color: var(--border-hi); }
 
-  main { padding: 20px 24px 48px; max-width: 1180px; width: 100%; margin: 0 auto; flex: 1; }
-  .section-title { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 0 0 10px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  main { padding: 12px 20px 32px; max-width: 1280px; width: 100%; margin: 0 auto; flex: 1; }
+  .section-title { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 0 0 7px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .hidden { display: none !important; }
 
-  /* FancyZones-style Monitor Cards (true aspect ratio) */
-  .mon-grid { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin-bottom: 18px; padding: 6px 0; }
+  /* Compact Monitor + Layer Top Control Strip */
+  .top-strip { display: flex; flex-direction: column; gap: 10px; }
+  .mon-grid { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
   .mon-card {
-    background: var(--surface); border: 2px solid var(--border); border-radius: 12px;
-    padding: 10px 12px; text-align: center; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    transition: border-color .15s, background .15s, transform .1s;
-    overflow: hidden;
+    background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; cursor: pointer;
+    display: flex; flex-direction: row; align-items: center; gap: 10px;
+    transition: border-color .15s, background .15s;
+    flex: 1 1 200px; min-width: 180px;
   }
-  .mon-card:hover { border-color: var(--border-hi); background: var(--surface-2); transform: translateY(-1px); }
-  .mon-card.active { border-color: var(--accent); background: rgba(106,169,255,0.10); }
-  .mon-card .m-num { font-size: 24px; font-weight: 700; line-height: 1.05; color: var(--text); }
-  .mon-card.active .m-num { color: var(--accent); }
-  .mon-card .m-kind { font-size: 11px; font-weight: 600; margin-top: 3px; color: var(--text); white-space: nowrap; }
-  .mon-card .m-res { font-size: 10.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; }
-  .mon-card .m-id { font-size: 9.5px; color: var(--muted); font-family: Consolas, monospace; opacity: 0.8; margin-top: 2px; }
+  .mon-card:hover { border-color: var(--border-hi); background: var(--surface-3); }
+  .mon-card.active { border-color: var(--accent); background: rgba(106,169,255,0.12); box-shadow: inset 0 0 0 1px rgba(106,169,255,0.28); }
+  .mon-shape {
+    flex-shrink: 0; border-radius: 4px; border: 1.5px solid var(--border-hi);
+    background: #0c1018; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: var(--text);
+  }
+  .mon-card.active .mon-shape { border-color: var(--accent); background: rgba(106,169,255,0.18); color: var(--accent); }
+  .mon-meta { display: flex; flex-direction: column; text-align: left; min-width: 0; }
+  .mon-card .m-kind { font-size: 12px; font-weight: 650; color: var(--text); white-space: nowrap; }
+  .mon-card .m-res { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .mon-card .m-id { font-size: 9.5px; color: var(--muted); font-family: Consolas, monospace; opacity: 0.75; }
 
   /* Layer Pills */
   .layer-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -102,16 +108,16 @@
   .layer-opts { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-left: auto; font-size: 12.5px; }
   .layer-opts label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
 
-  /* Template Thumbnail Gallery */
-  .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  /* Compact single-row Template Thumbnail Strip */
+  .tpl-grid { display: grid; grid-template-columns: repeat(12, minmax(74px, 1fr)); gap: 6px; margin-bottom: 10px; overflow-x: auto; padding-bottom: 2px; }
   .tpl-card {
-    background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 10px;
-    padding: 9px; cursor: pointer; transition: border-color .12s, transform .08s, background .12s;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 6px; cursor: pointer; transition: border-color .12s, background .12s;
   }
-  .tpl-card:hover { border-color: var(--accent); background: var(--surface-3); transform: translateY(-1px); }
-  .tpl-card .tpl-name { font-size: 11.5px; font-weight: 600; color: var(--text); margin-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tpl-thumb { position: relative; width: 100%; height: 54px; background: #0c1018; border-radius: 5px; overflow: hidden; border: 1px solid #222d40; }
-  .tpl-thumb i { position: absolute; border-radius: 3px; background: rgba(106,169,255,0.28); border: 1px solid rgba(106,169,255,0.75); }
+  .tpl-card:hover { border-color: var(--accent); background: var(--surface-3); }
+  .tpl-card .tpl-name { font-size: 10px; font-weight: 600; color: var(--text); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .tpl-thumb { position: relative; width: 100%; height: 34px; background: #0c1018; border-radius: 4px; overflow: hidden; border: 1px solid #222d40; }
+  .tpl-thumb i { position: absolute; border-radius: 2px; background: rgba(106,169,255,0.28); border: 1px solid rgba(106,169,255,0.75); }
 
   /* Toolbar */
   .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
@@ -135,8 +141,8 @@
   /* FancyZones Fraction Canvas */
   .canvas-stage {
     position: relative; display: flex; justify-content: center; align-items: center;
-    padding: 20px; background: #080b10; border: 1px solid var(--border);
-    border-radius: 14px; min-height: 290px;
+    padding: 14px; background: #080b10; border: 1px solid var(--border);
+    border-radius: 12px; min-height: 240px;
   }
   .fz-canvas {
     position: relative; background: #0f141e; border: 2px solid #2c3b55;
@@ -268,9 +274,8 @@
 
 <main>
   <section id="tab-layers">
-    <div class="mon-grid" id="monPicker"></div>
-
-    <div class="card">
+    <div class="card top-strip">
+      <div class="mon-grid" id="monPicker"></div>
       <div class="layer-bar">
         <div class="row" id="layerPicker">
           <button class="layer-pill" data-layer="default" style="--pill-c:#8dbcff"><span class="dot"></span>Layer 0 · Default</button>
@@ -512,27 +517,26 @@ function renderMonitors() {
   for (const m of appState.monitors) {
     const id = monStableId(m);
     const aspect = m.width / Math.max(1, m.height);
-    // Size each card to the monitor's true aspect ratio, clamped so both
-    // tall portrait and ultra-wide monitors stay legible and balanced.
+    // Compact true-aspect-ratio badge so all monitors stay unclipped in one row.
     let w, h;
     if (aspect >= 1) {
-      h = 108;
+      h = 28;
       w = Math.round(h * aspect);
-      if (w > 270) { w = 270; h = Math.round(w / aspect); }
+      if (w > 64) { w = 64; h = Math.round(w / aspect); }
     } else {
-      h = 166;
+      h = 38;
       w = Math.round(h * aspect);
-      if (w < 96) w = 96;
+      if (w < 22) w = 22;
     }
     const card = document.createElement('div');
     card.className = 'mon-card' + (selectedMon === id ? ' active' : '');
-    card.style.width = w + 'px';
-    card.style.height = h + 'px';
     card.innerHTML = `
-      <div class="m-num">${m.index}</div>
-      <div class="m-kind">${monKind(m)}${m.is_primary ? ' ★' : ''}</div>
-      <div class="m-res">${m.width} × ${m.height}</div>
-      <div class="m-id">${m.hardware_id || shortName(m.name)}</div>
+      <div class="mon-shape" style="width:${w}px;height:${h}px;">${m.index}</div>
+      <div class="mon-meta">
+        <div class="m-kind">${monKind(m)}${m.is_primary ? ' ★' : ''}</div>
+        <div class="m-res">${m.width} × ${m.height}</div>
+        <div class="m-id">${m.hardware_id || shortName(m.name)}</div>
+      </div>
     `;
     card.onclick = () => {
       selectedMon = id; undoStack = []; selectedZoneIdx = 0;
@@ -614,7 +618,7 @@ function renderCanvas() {
   canvas.innerHTML = '';
   canvas.className = 'fz-canvas' + (lc.enabled ? '' : ' disabled');
 
-  const maxW = 860, maxH = 420;
+  const maxW = 900, maxH = 380;
   const mw = Math.max(1, mon.work_width || mon.width);
   const mh = Math.max(1, mon.work_height || mon.height);
   const aspect = mw / mh;
