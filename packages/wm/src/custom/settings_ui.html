@@ -1174,7 +1174,28 @@ function renderReadout() {
   const wh = m.work_height || m.height || 1080;
   const pxW = Math.round(z.w * ww);
   const pxH = Math.round(z.h * wh);
-  el.innerHTML = `<strong>Zone ${selectedZoneIdx + 1}</strong> <span>${fmtFrac(z.w)} × ${fmtFrac(z.h)}</span> <span style="color:var(--text-3);">(${pxW} × ${pxH} px)</span>`;
+
+  el.innerHTML = '';
+  // Clickable zone chips so any hidden/overlapping zone is one click away.
+  const chips = document.createElement('div');
+  chips.className = 'seg-group';
+  lc.zones.forEach((zz, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1}`;
+    b.title = `Zone ${i + 1}: ${fmtFrac(zz.w)} × ${fmtFrac(zz.h)}`;
+    if (i === selectedZoneIdx) b.classList.add('active');
+    b.onclick = () => {
+      selectedZoneIdx = i;
+      renderCanvas();
+      renderReadout();
+    };
+    chips.appendChild(b);
+  });
+  el.appendChild(chips);
+
+  const info = document.createElement('span');
+  info.innerHTML = `<strong>Zone ${selectedZoneIdx + 1}</strong> <span>${fmtFrac(z.w)} × ${fmtFrac(z.h)}</span> <span style="color:var(--text-3);">(${pxW} × ${pxH} px)</span>`;
+  el.appendChild(info);
 }
 
 function renderTaskbar() {

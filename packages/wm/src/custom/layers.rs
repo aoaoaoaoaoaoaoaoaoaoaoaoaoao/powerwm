@@ -1326,11 +1326,25 @@ fn maybe_swap_occupant(
     .descendant_focus_order()
     .filter_map(|c| c.as_window_container().ok())
     .find(|w| {
-      w.id() != moved.id()
-        && !matches!(w.state(), WindowState::Minimized)
-        && state.custom.snapped_windows.contains(&w.id())
-        && state.custom.window_layers.get(&w.id()).copied() == Some(layer.id())
-        && target_zone.contains_point(&w.native_properties().frame.center_point())
+      if w.id() == moved.id()
+        || matches!(w.state(), WindowState::Minimized)
+        || !state.custom.snapped_windows.contains(&w.id())
+        || state.custom.window_layers.get(&w.id()).copied() != Some(layer.id())
+      {
+        return false;
+      }
+      let wf = w.native_properties().frame;
+      if !target_zone.contains_point(&wf.center_point()) {
+        return false;
+      }
+      // Don't kick a smaller window out of its own zone when dropping into a
+      // much larger overlapping zone (e.g. a 1x1 fullscreen zone covering a
+      // 1/4 or 3/4 side zone). Let the larger zone simply cover it in place.
+      let tw = target_zone.width().max(1);
+      let th = target_zone.height().max(1);
+      let w_ratio = wf.width() as f32 / tw as f32;
+      let h_ratio = wf.height() as f32 / th as f32;
+      (0.75..=1.25).contains(&w_ratio) && (0.75..=1.25).contains(&h_ratio)
     });
 
   let Some(occupant) = occupant else {
