@@ -4,9 +4,7 @@
   <p>A Windows-first fork of <a href="https://github.com/glzr-io/glazewm">GlazeWM</a> combining tiling management with PowerToys FancyZones-style <b>fraction zones</b>, <b>4 independent hold-and-drop layers</b>, <b>Window Homes</b>, and <b>Layout Presets</b>.</p>
 </div>
 
-<p align="center">
-  <img src="docs/powerwm-layers.svg" alt="PowerWM 4 Hold-and-Drop Layers" width="100%" />
-</p>
+![PowerWM 4 Hold-and-Drop Layers](./docs/powerwm-layers.svg)
 
 ## Why PowerWM? (vs. GlazeWM vs. PowerToys FancyZones)
 
@@ -41,9 +39,7 @@
   - **12 visual templates** (`Full`, `2/3 Columns`, `2/3 Rows`, `2/3 | 1/3`, `3/4 | 1/4`, `1 + 2 Right`, `2×2 Grid`, `Priority`, `Center 16:9`, `Overlap Stack`).
   - **Free-form fraction canvas:** Drag any zone body to move, resize from all 8 edges/corners, overlap freely, delete down to 0 zones (`×` / `Clear All`) to build from scratch, and snap cleanly to a selectable fraction grid (`1/2`, `1/3`, `1/4`, `1/6`, `1/8`, `1/12`). Hold `Shift` while dragging for freehand.
 
-<p align="center">
-  <img src="docs/powerwm-editor.svg" alt="PowerWM Settings Fraction Editor Mockup" width="100%" />
-</p>
+![PowerWM Settings Fraction Editor Mockup](./docs/powerwm-editor.svg)
 
 - **Window Homes & Layout Presets**
   - Automatically remembers each window's monitor (by hardware ID), workspace, layer, and exact frame in `~/.glzr/glazewm/window_homes.json` (skips minimized windows on restart).

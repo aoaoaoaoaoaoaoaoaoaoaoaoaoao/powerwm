@@ -71,6 +71,6 @@
   <!-- Bottom Free-Move bar -->
   <rect x="28" y="254" width="864" height="30" rx="8" fill="#161d2b" stroke="#2a3852"/>
   <text x="460" y="273" text-anchor="middle" font-size="12" fill="#c9d5e8">
-    Hold <tspan fill="#ffffff" font-weight="700">Ctrl + Shift</tspan> while dragging to free-move with zero snapping &nbsp;&bull;&nbsp; <tspan fill="#ffffff" font-weight="700">Ctrl + Shift + Space</tspan> restores original spawn size
+    Hold <tspan fill="#ffffff" font-weight="700">Ctrl + Shift</tspan> while dragging to free-move with zero snapping &#160;•&#160; <tspan fill="#ffffff" font-weight="700">Ctrl + Shift + Space</tspan> restores original spawn size
   </text>
 </svg>

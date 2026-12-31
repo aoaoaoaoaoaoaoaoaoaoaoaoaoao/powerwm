@@ -22,7 +22,7 @@
     <rect x="15" y="19" width="12" height="9" rx="3" fill="#be78ff"/>
   </g>
   <text x="58" y="25" class="h1">PowerWM Settings</text>
-  <text x="58" y="40" class="sub">Fraction-based FancyZones editor &bull; saves live to config.yaml</text>
+  <text x="58" y="40" class="sub">Fraction-based FancyZones editor • saves live to config.yaml</text>
   <rect x="692" y="14" width="108" height="24" rx="12" fill="#181f2d" stroke="#253046"/>
   <text x="746" y="30" text-anchor="middle" class="mono" fill="#8a97ad">127.0.0.1:6124</text>
   <rect x="810" y="11" width="92" height="30" rx="7" fill="#6aa9ff"/>
