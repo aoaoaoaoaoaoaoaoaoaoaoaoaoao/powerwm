@@ -1307,6 +1307,13 @@ fn maybe_swap_occupant(
     return;
   }
 
+  // Only swap/displace when the moving window is already on the same layer.
+  // Moving a window from a different layer (or unassigned/floating) into an
+  // occupied zone must leave the existing occupant in place.
+  if state.custom.window_layers.get(&moved.id()).copied() != Some(layer.id()) {
+    return;
+  }
+
   let Some(target_ws) = target_monitor.displayed_workspace() else {
     return;
   };
