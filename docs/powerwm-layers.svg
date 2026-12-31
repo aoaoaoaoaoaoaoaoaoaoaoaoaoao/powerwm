@@ -9,7 +9,7 @@
 
   <!-- Card 1: Layer 0 Default -->
   <g transform="translate(4, 4)">
-    <rect width="204" height="162" rx="12" fill="#141a26" stroke="#8dbcff" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect width="204" height="162" rx="12" fill="#141a26"/>
     <circle cx="20" cy="22" r="5" fill="#8dbcff"/>
     <text x="32" y="26" class="lbl" fill="#8dbcff">Layer 0 · Default</text>
     <text x="16" y="46" class="mono">No modifier (Optional)</text>
@@ -21,7 +21,7 @@
 
   <!-- Card 2: Layer 1 Alt -->
   <g transform="translate(224, 4)">
-    <rect width="204" height="162" rx="12" fill="#141a26" stroke="#4ee0a8" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect width="204" height="162" rx="12" fill="#141a26"/>
     <circle cx="20" cy="22" r="5" fill="#4ee0a8"/>
     <text x="32" y="26" class="lbl" fill="#4ee0a8">Layer 1 · Alt</text>
     <text x="16" y="46" class="mono">Hold Alt + Drag</text>
@@ -34,7 +34,7 @@
 
   <!-- Card 3: Layer 2 Shift -->
   <g transform="translate(444, 4)">
-    <rect width="204" height="162" rx="12" fill="#141a26" stroke="#ffc864" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect width="204" height="162" rx="12" fill="#141a26"/>
     <circle cx="20" cy="22" r="5" fill="#ffc864"/>
     <text x="32" y="26" class="lbl" fill="#ffc864">Layer 2 · Shift</text>
     <text x="16" y="46" class="mono">Hold Shift + Drag</text>
@@ -45,7 +45,7 @@
 
   <!-- Card 4: Layer 3 Ctrl -->
   <g transform="translate(664, 4)">
-    <rect width="204" height="162" rx="12" fill="#141a26" stroke="#be78ff" stroke-opacity="0.55" stroke-width="1.5"/>
+    <rect width="204" height="162" rx="12" fill="#141a26"/>
     <circle cx="20" cy="22" r="5" fill="#be78ff"/>
     <text x="32" y="26" class="lbl" fill="#be78ff">Layer 3 · Ctrl</text>
     <text x="16" y="46" class="mono">Hold Ctrl + Drag</text>
