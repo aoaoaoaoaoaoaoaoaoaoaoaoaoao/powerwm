@@ -497,6 +497,14 @@ impl WindowManager {
           _ => Ok(()),
         }
       }
+      InvokeCommand::ForgetHome { key } => {
+        crate::custom::homes::delete_home_by_key(key, state);
+        Ok(())
+      }
+      InvokeCommand::ClearHomes => {
+        crate::custom::homes::clear_all_homes(state);
+        Ok(())
+      }
       InvokeCommand::MoveWorkspace { direction } => {
         let workspace =
           subject_container.workspace().context("No workspace.")?;

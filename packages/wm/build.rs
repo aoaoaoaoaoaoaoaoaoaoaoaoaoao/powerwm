@@ -58,9 +58,9 @@ fn main() {
   // Set language to English (US).
   res.set_language(0x0409);
 
-  res.set("OriginalFilename", "glazewm.exe");
-  res.set("ProductName", "GlazeWM");
-  res.set("FileDescription", "GlazeWM");
+  res.set("OriginalFilename", "powerwm.exe");
+  res.set("ProductName", "PowerWM");
+  res.set("FileDescription", "PowerWM");
 
   let version_parts = env!("VERSION_NUMBER")
     .split('.')

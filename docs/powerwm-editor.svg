@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 470" width="920" height="470">
+  <defs>
+    <style>
+      text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+      .h1 { fill: #edf2f9; font-size: 14px; font-weight: 700; }
+      .sub { fill: #8a97ad; font-size: 11px; }
+      .pill { font-size: 11px; font-weight: 600; }
+      .mono { font-family: Consolas, monospace; font-size: 10.5px; }
+    </style>
+  </defs>
+  <!-- Browser window frame -->
+  <rect width="920" height="470" rx="14" fill="#0b0e14" stroke="#263147" stroke-width="1.5"/>
+  <!-- Header -->
+  <rect width="920" height="50" rx="14" fill="#121722"/>
+  <rect y="36" width="920" height="14" fill="#121722"/>
+  <line x1="0" y1="50" x2="920" y2="50" stroke="#253046"/>
+  <!-- PowerWM 4-color logo mark -->
+  <g transform="translate(20, 11)">
+    <rect x="0" y="0" width="12" height="9" rx="3" fill="#8dbcff"/>
+    <rect x="15" y="0" width="12" height="16" rx="3" fill="#ffc864"/>
+    <rect x="0" y="12" width="12" height="16" rx="3" fill="#4ee0a8"/>
+    <rect x="15" y="19" width="12" height="9" rx="3" fill="#be78ff"/>
+  </g>
+  <text x="58" y="25" class="h1">PowerWM Settings</text>
+  <text x="58" y="40" class="sub">Fraction-based FancyZones editor &bull; saves live to config.yaml</text>
+  <rect x="692" y="14" width="108" height="24" rx="12" fill="#181f2d" stroke="#253046"/>
+  <text x="746" y="30" text-anchor="middle" class="mono" fill="#8a97ad">127.0.0.1:6124</text>
+  <rect x="810" y="11" width="92" height="30" rx="7" fill="#6aa9ff"/>
+  <text x="856" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="#07101c">Save &amp; Apply</text>
+
+  <!-- Tabs -->
+  <rect y="50" width="920" height="36" fill="#121722"/>
+  <line x1="0" y1="86" x2="920" y2="86" stroke="#253046"/>
+  <rect x="20" y="56" width="112" height="24" rx="6" fill="#20293b" stroke="#3a4c6e"/>
+  <text x="76" y="72" text-anchor="middle" class="pill" fill="#edf2f9">Zones &amp; Layers</text>
+  <text x="166" y="72" text-anchor="middle" class="pill" fill="#8a97ad">Taskbar</text>
+  <text x="234" y="72" text-anchor="middle" class="pill" fill="#8a97ad">Hotkeys</text>
+  <text x="330" y="72" text-anchor="middle" class="pill" fill="#8a97ad">Presets &amp; Homes</text>
+
+  <!-- True aspect-ratio monitor cards -->
+  <g transform="translate(0, 96)">
+    <!-- Ultrawide 21:9 -->
+    <rect x="238" y="20" width="166" height="70" rx="10" fill="#1a2c44" stroke="#6aa9ff" stroke-width="2"/>
+    <text x="321" y="45" text-anchor="middle" font-size="17" font-weight="700" fill="#6aa9ff">1</text>
+    <text x="321" y="62" text-anchor="middle" font-size="10" font-weight="600" fill="#edf2f9">Ultrawide ★</text>
+    <text x="321" y="75" text-anchor="middle" font-size="9.5" fill="#8a97ad">3440 × 1440</text>
+    <!-- Vertical 9:16 -->
+    <rect x="418" y="4" width="60" height="102" rx="10" fill="#121722" stroke="#253046" stroke-width="1.5"/>
+    <text x="448" y="46" text-anchor="middle" font-size="17" font-weight="700" fill="#edf2f9">2</text>
+    <text x="448" y="63" text-anchor="middle" font-size="9.5" font-weight="600" fill="#edf2f9">Vertical</text>
+    <text x="448" y="76" text-anchor="middle" font-size="8.5" fill="#8a97ad">1440×2560</text>
+    <!-- 4K 16:9 -->
+    <rect x="492" y="20" width="128" height="70" rx="10" fill="#121722" stroke="#253046" stroke-width="1.5"/>
+    <text x="556" y="45" text-anchor="middle" font-size="17" font-weight="700" fill="#edf2f9">3</text>
+    <text x="556" y="62" text-anchor="middle" font-size="10" font-weight="600" fill="#edf2f9">4K Display</text>
+    <text x="556" y="75" text-anchor="middle" font-size="9.5" fill="#8a97ad">3840 × 2160</text>
+  </g>
+
+  <!-- Main editor card -->
+  <rect x="28" y="214" width="864" height="234" rx="12" fill="#121722" stroke="#253046"/>
+  <!-- Layer bar -->
+  <rect x="44" y="228" width="108" height="26" rx="7" fill="#181f2d" stroke="#253046"/>
+  <circle cx="58" cy="241" r="4" fill="#8dbcff"/>
+  <text x="68" y="245" class="pill" fill="#8a97ad">Layer 0</text>
+  <rect x="160" y="228" width="108" height="26" rx="7" fill="#20293b" stroke="#4ee0a8" stroke-width="1.5"/>
+  <circle cx="174" cy="241" r="4" fill="#4ee0a8"/>
+  <text x="184" y="245" class="pill" fill="#edf2f9">Layer 1 · Alt</text>
+  <rect x="276" y="228" width="112" height="26" rx="7" fill="#181f2d" stroke="#253046"/>
+  <circle cx="290" cy="241" r="4" fill="#ffc864"/>
+  <text x="300" y="245" class="pill" fill="#8a97ad">Layer 2 · Shift</text>
+  <rect x="396" y="228" width="108" height="26" rx="7" fill="#181f2d" stroke="#253046"/>
+  <circle cx="410" cy="241" r="4" fill="#be78ff"/>
+  <text x="420" y="245" class="pill" fill="#8a97ad">Layer 3 · Ctrl</text>
+
+  <!-- Fraction grid selector -->
+  <text x="650" y="245" class="sub">Grid:</text>
+  <rect x="682" y="229" width="194" height="24" rx="6" fill="#181f2d" stroke="#253046"/>
+  <text x="700" y="245" text-anchor="middle" class="mono" fill="#8a97ad">1/2</text>
+  <text x="733" y="245" text-anchor="middle" class="mono" fill="#8a97ad">1/3</text>
+  <rect x="750" y="230" width="32" height="22" rx="5" fill="#6aa9ff"/>
+  <text x="766" y="245" text-anchor="middle" class="mono" font-weight="700" fill="#07101c">1/4</text>
+  <text x="799" y="245" text-anchor="middle" class="mono" fill="#8a97ad">1/6</text>
+  <text x="831" y="245" text-anchor="middle" class="mono" fill="#8a97ad">1/8</text>
+  <text x="862" y="245" text-anchor="middle" class="mono" fill="#8a97ad">1/12</text>
+
+  <!-- Fraction canvas -->
+  <rect x="44" y="266" width="832" height="162" rx="10" fill="#0b0f17" stroke="#2c3b55" stroke-width="1.5"/>
+  <!-- Dashed quarter guide lines -->
+  <line x1="252" y1="266" x2="252" y2="428" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+  <line x1="460" y1="266" x2="460" y2="428" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+  <line x1="668" y1="266" x2="668" y2="428" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+  <line x1="44" y1="306.5" x2="876" y2="306.5" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+  <line x1="44" y1="347" x2="876" y2="347" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+  <line x1="44" y1="387.5" x2="876" y2="387.5" stroke="#ffffff" stroke-opacity="0.14" stroke-dasharray="4 4"/>
+
+  <!-- Zone 1 (selected, 3/4 x 1) -->
+  <rect x="48" y="270" width="616" height="154" rx="8" fill="#4ee0a8" fill-opacity="0.26" stroke="#4ee0a8" stroke-width="2"/>
+  <rect x="48" y="270" width="616" height="154" rx="8" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1"/>
+  <circle cx="48" cy="270" r="4" fill="#fff"/>
+  <circle cx="664" cy="270" r="4" fill="#fff"/>
+  <circle cx="48" cy="424" r="4" fill="#fff"/>
+  <circle cx="664" cy="424" r="4" fill="#fff"/>
+  <rect x="636" y="278" width="20" height="20" rx="5" fill="#0a0d14" fill-opacity="0.7"/>
+  <text x="646" y="292" text-anchor="middle" font-size="13" fill="#fff">×</text>
+  <text x="356" y="346" text-anchor="middle" font-size="30" font-weight="700" fill="#ffffff">1</text>
+  <rect x="322" y="356" width="68" height="20" rx="10" fill="#000" fill-opacity="0.4"/>
+  <text x="356" y="370" text-anchor="middle" class="mono" font-weight="700" fill="#ffffff">3/4 × 1</text>
+
+  <!-- Zone 2 (1/4 x 1) -->
+  <rect x="672" y="270" width="200" height="154" rx="8" fill="#4ee0a8" fill-opacity="0.16" stroke="#4ee0a8" stroke-width="2"/>
+  <rect x="844" y="278" width="20" height="20" rx="5" fill="#0a0d14" fill-opacity="0.7"/>
+  <text x="854" y="292" text-anchor="middle" font-size="13" fill="#fff">×</text>
+  <text x="772" y="346" text-anchor="middle" font-size="30" font-weight="700" fill="#ffffff">2</text>
+  <rect x="738" y="356" width="68" height="20" rx="10" fill="#000" fill-opacity="0.4"/>
+  <text x="772" y="370" text-anchor="middle" class="mono" font-weight="700" fill="#ffffff">1/4 × 1</text>
+</svg>

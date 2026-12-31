@@ -634,8 +634,30 @@ impl WmState {
       .filter(|descendant| descendant.id() != removed_window.id())
       .collect::<Vec<_>>();
 
-    // Get focus target that matches the removed window type. This applies
-    // for windows that aren't in a minimized state.
+    // 1. Prefer another non-minimized window from the same process (e.g.
+    //    closing Telegram's fullscreen video viewer returns focus to Telegram
+    //    instead of jumping to an unrelated fullscreen game like The Finals).
+    let removed_process = removed_window.native_properties().process_name;
+    if !removed_process.is_empty() {
+      let same_process_target = descendant_focus_order
+        .iter()
+        .filter_map(|descendant| descendant.as_window_container().ok())
+        .find(|descendant| {
+          !matches!(descendant.state(), WindowState::Minimized)
+            && descendant
+              .native_properties()
+              .process_name
+              .eq_ignore_ascii_case(&removed_process)
+        })
+        .map(Into::into);
+      if same_process_target.is_some() {
+        return same_process_target;
+      }
+    }
+
+    // 2. Get focus target that matches the removed window type (except do
+    //    not jump from a closing fullscreen overlay to a different app's
+    //    fullscreen window over the user's most recently focused window).
     let focus_target_of_type = descendant_focus_order
       .iter()
       .filter_map(|descendant| descendant.as_window_container().ok())
@@ -644,7 +666,6 @@ impl WmState {
           (descendant.state(), removed_window.state()),
           (WindowState::Tiling, WindowState::Tiling)
             | (WindowState::Floating(_), WindowState::Floating(_))
-            | (WindowState::Fullscreen(_), WindowState::Fullscreen(_))
         )
       })
       .map(Into::into);

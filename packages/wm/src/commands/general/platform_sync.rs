@@ -138,41 +138,19 @@ fn windows_to_bring_to_front(
     )
     .unique_by(|workspace| workspace.id());
 
-  // Bring forward windows that match the focused state. Only do this for
-  // tiling/floating windows.
+  // PowerWM hybrid layers: never batch-raise unrelated sibling windows when
+  // focusing one window. Only bring the focused window itself to the front so
+  // clicking Citron never pulls Lossless Scaling up, and clicking Antigravity
+  // never pulls Zen up (regardless of Layer 0/1/2/3 or free-floating state).
   let windows_to_bring_to_front = workspaces_to_reorder
-    .flat_map(|workspace| {
-      let focused_descendant = workspace
+    .filter_map(|workspace| {
+      workspace
         .descendant_focus_order()
         .next()
-        .and_then(|container| container.as_window_container().ok());
-
-      match focused_descendant {
-        Some(focused_descendant) => workspace
-          .descendants()
-          .filter_map(|descendant| descendant.as_window_container().ok())
-          .filter(|window| {
-            let is_floating_or_tiling = matches!(
-              window.state(),
-              WindowState::Floating(_) | WindowState::Tiling
-            );
-
-            // Isolate zone-snapped layers in Z-order: clicking a window on
-            // Layer 1 only raises Layer 1 windows, never flashing Steam/
-            // Telegram/Explorer from Layer 2 or Layer 3!
-            let focused_layer =
-              state.custom.window_layers.get(&focused_descendant.id()).copied();
-            let window_layer =
-              state.custom.window_layers.get(&window.id()).copied();
-            let is_same_layer = focused_layer == window_layer;
-
-            is_floating_or_tiling
-              && window.state().is_same_state(&focused_descendant.state())
-              && is_same_layer
-          })
-          .collect(),
-        None => vec![],
-      }
+        .and_then(|container| container.as_window_container().ok())
+    })
+    .filter(|window| {
+      matches!(window.state(), WindowState::Floating(_) | WindowState::Tiling)
     })
     .collect::<Vec<_>>();
 

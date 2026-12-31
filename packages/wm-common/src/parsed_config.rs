@@ -104,6 +104,15 @@ pub struct GeneralConfig {
   /// Monitors whose native Windows taskbar should be hidden while PowerWM runs.
   #[serde(default)]
   pub hidden_taskbar_monitors: Vec<MonitorSelector>,
+
+  /// Whether newly launched windows automatically restore to their saved
+  /// home spot in `window_homes.json`.
+  #[serde(default = "default_true")]
+  pub window_homes_enabled: bool,
+}
+
+fn default_true() -> bool {
+  true
 }
 
 impl Default for GeneralConfig {
@@ -128,6 +137,7 @@ impl Default for GeneralConfig {
       show_all_in_taskbar: false,
       layers: Vec::new(),
       hidden_taskbar_monitors: Vec::new(),
+      window_homes_enabled: true,
     }
   }
 }

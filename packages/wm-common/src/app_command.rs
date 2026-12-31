@@ -181,6 +181,13 @@ pub enum InvokeCommand {
   /// Restores the focused window to its initial spawn size as a centered
   /// floating window (removing it from tiling or any layer zone).
   RestoreOriginalSize,
+  /// Removes a single saved entry from `window_homes.json`.
+  ForgetHome {
+    #[clap(long)]
+    key: String,
+  },
+  /// Clears all saved entries from `window_homes.json`.
+  ClearHomes,
   MoveWorkspace {
     #[clap(long)]
     direction: Direction,

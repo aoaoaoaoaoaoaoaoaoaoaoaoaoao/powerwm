@@ -254,6 +254,9 @@ pub fn try_restore_home(
   state: &mut WmState,
   config: &UserConfig,
 ) -> Option<WindowContainer> {
+  if !config.value.general.window_homes_enabled {
+    return None;
+  }
   // Never unminimize a window that is currently minimized (e.g. on WM restart).
   if matches!(window.state(), WindowState::Minimized)
     || window.native().is_minimized().unwrap_or(false)
@@ -544,5 +547,36 @@ pub fn delete_preset(name: &str) {
     if let Some(path) = presets_path() {
       write_json_atomic(&path, &file);
     }
+  }
+}
+
+/// Loads all saved window homes from `window_homes.json` for display in the
+/// Settings UI.
+#[must_use]
+pub fn load_homes_file() -> HashMap<String, WindowHome> {
+  let Some(path) = homes_path() else {
+    return HashMap::new();
+  };
+  let Ok(raw) = fs::read_to_string(path) else {
+    return HashMap::new();
+  };
+  serde_json::from_str(&raw).unwrap_or_default()
+}
+
+/// Removes a single saved window home by key from both memory and disk.
+pub fn delete_home_by_key(key: &str, state: &mut WmState) {
+  ensure_homes_loaded(state);
+  state.custom.window_homes.remove(key);
+  if let Some(path) = homes_path() {
+    write_json_atomic(&path, &state.custom.window_homes);
+  }
+}
+
+/// Clears all saved window homes from both memory and disk.
+pub fn clear_all_homes(state: &mut WmState) {
+  state.custom.homes_loaded = true;
+  state.custom.window_homes.clear();
+  if let Some(path) = homes_path() {
+    write_json_atomic(&path, &state.custom.window_homes);
   }
 }
