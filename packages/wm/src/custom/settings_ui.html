@@ -841,14 +841,27 @@ function hexToRgba(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+function curMonLayersObj() {
+  if (!Array.isArray(appState.layers)) appState.layers = [];
+  const m = currentMonObj();
+  let entry = appState.layers.find(x => monMatchesKey(x.monitor, m));
+  if (!entry) {
+    entry = { monitor: monStableId(m) };
+    appState.layers.push(entry);
+  }
+  return entry;
+}
+
 function curLayerCfg() {
-  if (!appState.layers[selectedMon]) appState.layers[selectedMon] = {};
-  const m = appState.layers[selectedMon];
+  const m = curMonLayersObj();
   if (!m[selectedLayer]) {
     m[selectedLayer] = {
       enabled: selectedLayer !== 'default',
       color: LAYER_COLORS[selectedLayer] || '#6aa9ff',
       swap_occupied: false,
+      top: 'off',
+      middle: 'off',
+      bottom: 'off',
       zones: [],
     };
   }
