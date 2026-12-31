@@ -1647,7 +1647,7 @@ function renderHomes() {
   document.getElementById('clearHomesBtn').disabled = items.length === 0;
 
   if (items.length === 0) {
-    list.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 0;">No saved window homes yet. Drag any window into a zone or floating spot to remember it.</div>';
+    list.innerHTML = '<div style="font-size:12.5px;color:var(--muted);padding:6px 0;">No saved window homes yet. Drag any window into a layer zone to remember it.</div>';
     return;
   }
 

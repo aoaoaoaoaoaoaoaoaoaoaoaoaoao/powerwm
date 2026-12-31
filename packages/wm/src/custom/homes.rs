@@ -18,15 +18,10 @@ use crate::{
   wm_state::WmState,
 };
 
-/// Multi-window apps where each distinct window title gets its own home.
-fn uses_title_in_key(process_lower: &str) -> bool {
-  matches!(
-    process_lower,
-    "zen" | "firefox" | "chrome" | "msedge" | "brave" | "opera" | "vivaldi" | "telegram"
-  )
-}
-
-/// Stable key for identifying a window across restarts.
+/// Stable per-app key for identifying a window across restarts.
+///
+/// Keyed by process + window class (never dynamic window title) so browsers
+/// and chat apps don't accumulate duplicate entries as tabs or chats change.
 #[must_use]
 pub fn window_home_key(window: &WindowContainer) -> Option<String> {
   let props = window.native_properties();
@@ -39,15 +34,7 @@ pub fn window_home_key(window: &WindowContainer) -> Option<String> {
   #[cfg(not(target_os = "windows"))]
   let class = String::new();
 
-  if uses_title_in_key(&proc_lower) {
-    let title = props.title.trim();
-    if title.is_empty() {
-      return None;
-    }
-    Some(format!("{proc_lower}|{class}|{title}"))
-  } else {
-    Some(format!("{proc_lower}|{class}|*"))
-  }
+  Some(format!("{proc_lower}|{class}|*"))
 }
 
 /// Fallback wildcard key (`process|class|*`) for preset matching.
@@ -183,22 +170,64 @@ fn ensure_homes_loaded(state: &mut WmState) {
   }
   state.custom.homes_loaded = true;
   if let Some(path) = homes_path() {
-    if let Ok(raw) = fs::read_to_string(path) {
+    if let Ok(raw) = fs::read_to_string(&path) {
       if let Ok(map) = serde_json::from_str::<HashMap<String, WindowHome>>(&raw) {
-        state.custom.window_homes = map;
+        let cleaned = normalize_homes(map);
+        let changed = cleaned.len() != raw_key_count(&raw);
+        state.custom.window_homes = cleaned;
+        if changed {
+          write_json_atomic(&path, &state.custom.window_homes);
+        }
       }
     }
   }
 }
 
-/// Saves a window's current monitor (hardware ID), workspace, and exact frame
-/// as its persistent home.
+fn raw_key_count(raw: &str) -> usize {
+  serde_json::from_str::<HashMap<String, serde_json::Value>>(raw)
+    .map(|m| m.len())
+    .unwrap_or(0)
+}
+
+/// Drops legacy floating homes and collapses title-keyed entries
+/// (`process|class|title`) into a single per-app key (`process|class|*`).
+fn normalize_homes(map: HashMap<String, WindowHome>) -> HashMap<String, WindowHome> {
+  let mut out: HashMap<String, WindowHome> = HashMap::new();
+  for (key, home) in map {
+    if !home.is_zone {
+      continue;
+    }
+    let mut parts = key.splitn(3, '|');
+    let proc_lower = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+    let class = parts.next().unwrap_or("").trim();
+    if proc_lower.is_empty() {
+      continue;
+    }
+    let norm_key = format!("{proc_lower}|{class}|*");
+    let replace = match out.get(&norm_key) {
+      None => true,
+      Some(existing) => existing.layer_id.is_none() && home.layer_id.is_some(),
+    };
+    if replace {
+      out.insert(norm_key, home);
+    }
+  }
+  out
+}
+
+/// Saves a zone-snapped window's current monitor (hardware ID), workspace,
+/// layer, and exact frame as its persistent home. Free-floating windows are
+/// intentionally not remembered (and any prior home is cleared when released).
 pub fn remember_home(
   window: &WindowContainer,
   frame: &Rect,
   is_zone: bool,
   state: &mut WmState,
 ) {
+  if !is_zone {
+    forget_home(window, state);
+    return;
+  }
   if !is_valid_frame(frame) {
     return;
   }
@@ -216,12 +245,8 @@ pub fn remember_home(
   let entry = WindowHome {
     monitor_id: monitor_stable_id(&monitor),
     workspace_name: window.workspace().map(|ws| ws.config().name),
-    is_zone,
-    layer_id: if is_zone {
-      state.custom.window_layers.get(&window.id()).copied()
-    } else {
-      None
-    },
+    is_zone: true,
+    layer_id: state.custom.window_layers.get(&window.id()).copied(),
     x: frame.left,
     y: frame.top,
     w: frame.width(),
@@ -266,6 +291,9 @@ pub fn try_restore_home(
   ensure_homes_loaded(state);
   let key = window_home_key(window)?;
   let home = state.custom.window_homes.get(&key)?.clone();
+  if !home.is_zone {
+    return None;
+  }
   let target_monitor = find_monitor_by_id(state, &home.monitor_id)?;
 
   let frame = Rect::from_xy(home.x, home.y, home.w, home.h);
@@ -560,7 +588,10 @@ pub fn load_homes_file() -> HashMap<String, WindowHome> {
   let Ok(raw) = fs::read_to_string(path) else {
     return HashMap::new();
   };
-  serde_json::from_str(&raw).unwrap_or_default()
+  let Ok(map) = serde_json::from_str::<HashMap<String, WindowHome>>(&raw) else {
+    return HashMap::new();
+  };
+  normalize_homes(map)
 }
 
 /// Removes a single saved window home by key from both memory and disk.
