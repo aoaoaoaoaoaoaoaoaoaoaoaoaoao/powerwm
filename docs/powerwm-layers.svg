@@ -39,16 +39,15 @@
     <text x="32" y="26" class="lbl" fill="#ffc864">Layer 2 · Shift</text>
     <text x="16" y="46" class="mono">Hold Shift + Drag</text>
     <rect x="16" y="58" width="172" height="86" rx="7" fill="#0d111a" stroke="#253046"/>
-    <!-- Left & Right 1/2 (top picks halves) -->
-    <rect x="22" y="64" width="77" height="74" rx="5" fill="#ffc864" fill-opacity="0.14" stroke="#ffc864" stroke-opacity="0.65" stroke-width="1.2"/>
-    <text x="48" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffc864" fill-opacity="0.9">1/2</text>
-    <rect x="105" y="64" width="77" height="74" rx="5" fill="#ffc864" fill-opacity="0.14" stroke="#ffc864" stroke-opacity="0.65" stroke-width="1.2"/>
-    <text x="156" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffc864" fill-opacity="0.9">1/2</text>
-    <!-- Centered 16:9 overlapping (bottom picks 16:9) -->
-    <rect x="44" y="64" width="116" height="74" rx="5" fill="#ffc864" fill-opacity="0.24" stroke="#ffc864" stroke-width="1.5"/>
-    <text x="102" y="122" text-anchor="middle" font-size="12" font-weight="700" fill="#ffc864">16:9</text>
-    <!-- Subtle vertical split hint line -->
-    <line x1="22" y1="101" x2="182" y2="101" stroke="#ffc864" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 3"/>
+    <!-- Left & Right 1/2 -->
+    <rect x="22" y="64" width="77" height="74" rx="5" fill="#ffc864" fill-opacity="0.13" stroke="#ffc864" stroke-opacity="0.7" stroke-width="1.2"/>
+    <rect x="105" y="64" width="77" height="74" rx="5" fill="#ffc864" fill-opacity="0.13" stroke="#ffc864" stroke-opacity="0.7" stroke-width="1.2"/>
+    <!-- Centered 16:9 overlapping -->
+    <rect x="44" y="64" width="116" height="74" rx="5" fill="#ffc864" fill-opacity="0.22" stroke="#ffc864" stroke-width="1.5"/>
+    <!-- Labels dead-center inside their own zones -->
+    <text x="60.5" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#ffc864" fill-opacity="0.9">1/2</text>
+    <text x="102" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#ffc864">16:9</text>
+    <text x="143.5" y="105" text-anchor="middle" font-size="11" font-weight="700" fill="#ffc864" fill-opacity="0.9">1/2</text>
   </g>
 
   <!-- Card 4: Layer 3 Ctrl -->
