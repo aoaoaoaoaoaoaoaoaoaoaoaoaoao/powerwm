@@ -23,9 +23,26 @@ async fn main() -> anyhow::Result<()> {
     .map(|window| window.handle)
     .collect::<Vec<_>>();
 
-  // Update window handles on window manage/unmanage events.
-  let subscribe_res =
-    watch_managed_handles(&mut client, &mut managed_handles).await;
+  let parent_pid = std::env::args()
+    .nth(1)
+    .and_then(|s| s.parse::<u32>().ok());
+
+  let (parent_exit_tx, parent_exit_rx) = tokio::sync::oneshot::channel::<()>();
+  if let Some(pid) = parent_pid {
+    std::thread::spawn(move || {
+      let _ = wm_platform::wait_for_process_exit(pid);
+      let _ = parent_exit_tx.send(());
+    });
+  }
+
+  // Update window handles on window manage/unmanage events, and wake
+  // immediately if the parent `powerwm.exe` process exits or is killed.
+  let subscribe_res = tokio::select! {
+    res = watch_managed_handles(&mut client, &mut managed_handles) => res,
+    _ = parent_exit_rx, if parent_pid.is_some() => {
+      Err(anyhow::anyhow!("Parent PowerWM process exited."))
+    }
+  };
 
   match subscribe_res {
     Ok(()) => {

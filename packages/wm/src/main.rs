@@ -582,7 +582,8 @@ fn start_watcher_process() -> anyhow::Result<(), Error> {
 
   #[cfg(target_os = "windows")]
   {
-    wm_platform::spawn_no_inherit(&watcher_path)
+    let pid_str = std::process::id().to_string();
+    wm_platform::spawn_no_inherit(&watcher_path, &[pid_str.as_str()])
       .map_err(|e| anyhow::anyhow!("Failed to start watcher process: {e}"))
   }
   #[cfg(not(target_os = "windows"))]

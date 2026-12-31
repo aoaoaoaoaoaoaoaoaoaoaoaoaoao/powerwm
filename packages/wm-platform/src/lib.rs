@@ -106,7 +106,10 @@ pub fn is_ctrl_down() -> bool {
 /// `CREATE_NO_WINDOW` so the child process cannot inherit any parent socket
 /// or file handles (e.g. IPC port `6123` or Settings UI port `6124`).
 #[cfg(target_os = "windows")]
-pub fn spawn_no_inherit(exe_path: &std::path::Path) -> crate::Result<()> {
+pub fn spawn_no_inherit(
+  exe_path: &std::path::Path,
+  args: &[&str],
+) -> crate::Result<()> {
   use std::os::windows::ffi::OsStrExt;
   use windows::core::{PCWSTR, PWSTR};
   use windows::Win32::Foundation::CloseHandle;
@@ -119,10 +122,13 @@ pub fn spawn_no_inherit(exe_path: &std::path::Path) -> crate::Result<()> {
     .encode_wide()
     .chain(std::iter::once(0))
     .collect();
-  let mut cmd_line: Vec<u16> = format!("\"{}\"", exe_path.display())
-    .encode_utf16()
-    .chain(std::iter::once(0))
-    .collect();
+  let mut cmd_str = format!("\"{}\"", exe_path.display());
+  for arg in args {
+    cmd_str.push(' ');
+    cmd_str.push_str(arg);
+  }
+  let mut cmd_line: Vec<u16> =
+    cmd_str.encode_utf16().chain(std::iter::once(0)).collect();
 
   let startup = STARTUPINFOW {
     cb: std::mem::size_of::<STARTUPINFOW>() as u32,
@@ -150,4 +156,25 @@ pub fn spawn_no_inherit(exe_path: &std::path::Path) -> crate::Result<()> {
   }
 
   Ok(())
+}
+
+/// Blocks until the process with `pid` terminates (zero polling CPU).
+/// Returns `true` if the wait succeeded, `false` if the process could not be
+/// opened (e.g. already exited).
+#[cfg(target_os = "windows")]
+#[must_use]
+pub fn wait_for_process_exit(pid: u32) -> bool {
+  use windows::Win32::Foundation::CloseHandle;
+  use windows::Win32::System::Threading::{
+    OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE,
+  };
+
+  unsafe {
+    let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
+      return false;
+    };
+    let _ = WaitForSingleObject(handle, INFINITE);
+    let _ = CloseHandle(handle);
+    true
+  }
 }
