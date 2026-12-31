@@ -57,7 +57,6 @@
 | Action | Binding |
 | :--- | :--- |
 | Snap into Layer 1 / 2 / 3 while dragging | Hold **`Alt`** / **`Shift`** / **`Ctrl`** + Drop |
-| Free-move without snapping | Hold **`Ctrl + Shift`** + Drag |
 | Move inside Layer 0 (tiling, wraps monitors) | **`Win + Arrow`** |
 | Move inside Layer 1 / 2 / 3 | **`Win + Alt / Shift / Ctrl + Arrow`** |
 | Recall Layout Preset 1 / 2 / 3 | **`Ctrl + Alt + 1 / 2 / 3`** |
@@ -66,6 +65,7 @@
 | Maximize / Fullscreen | **`Alt + Shift + F`** |
 | Minimize / Close | **`Alt + Shift + M`** / **`Alt + Shift + Q`** |
 | Pause / Reload config / Exit | **`Alt + Shift + P`** / **`R`** / **`E`** |
+| Free-move without snapping | Hold **`Ctrl + Shift`** + Drag |
 
 > All `general.layers`, `layer0_tiling_enabled`, `hidden_taskbar_monitors`, and `window_homes_enabled` settings are stored in `~/.glzr/glazewm/config.yaml`.
 
