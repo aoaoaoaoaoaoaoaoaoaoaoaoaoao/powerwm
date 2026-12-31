@@ -636,11 +636,47 @@ fn pick_entry_edge_zone(
   }
 }
 
+/// Returns `true` if any two zone rectangles overlap by more than 4px in both
+/// axes (ignoring adjacent edges that merely touch or share a gap).
+fn has_overlapping_zones(zones: &[Rect]) -> bool {
+  for i in 0..zones.len() {
+    for j in (i + 1)..zones.len() {
+      let a = &zones[i];
+      let b = &zones[j];
+      let overlap_x = a.right.min(b.right) - a.left.max(b.left);
+      let overlap_y = a.bottom.min(b.bottom) - a.top.max(b.top);
+      if overlap_x > 4 && overlap_y > 4 {
+        return true;
+      }
+    }
+  }
+  false
+}
+
 fn next_zone_in_direction(
   zones: &[Rect],
   current_idx: usize,
   direction: &wm_platform::Direction,
 ) -> Option<Rect> {
+  if zones.len() <= 1 {
+    return None;
+  }
+
+  // On layers with overlapping zones (e.g. a 1x1 fullscreen zone covering
+  // 3/4 and 1/4 side zones), spatial arrows are ambiguous. Cycle cleanly by
+  // zone number instead so forward/back always reverses deterministically.
+  if has_overlapping_zones(zones) {
+    let next_idx = match direction {
+      wm_platform::Direction::Right | wm_platform::Direction::Down => {
+        (current_idx + 1) % zones.len()
+      }
+      wm_platform::Direction::Left | wm_platform::Direction::Up => {
+        (current_idx + zones.len() - 1) % zones.len()
+      }
+    };
+    return Some(zones[next_idx].clone());
+  }
+
   let cur = zones[current_idx].center_point();
   zones
     .iter()
@@ -1573,5 +1609,51 @@ mod tests {
   fn empty_zone_list_returns_none() {
     let bounds = Rect::from_ltrb(0, 0, 1000, 500);
     assert!(resolve_custom_zone_rect(&[], &Point { x: 100, y: 100 }, &bounds, 0).is_none());
+  }
+
+  #[test]
+  fn has_overlapping_zones_detects_overlap_and_ignores_touching_edges() {
+    let adjacent = [
+      Rect::from_ltrb(0, 0, 500, 1000),
+      Rect::from_ltrb(500, 0, 1000, 1000),
+    ];
+    assert!(!has_overlapping_zones(&adjacent));
+
+    let overlapping = [
+      Rect::from_ltrb(750, 0, 1000, 1000),
+      Rect::from_ltrb(0, 0, 1000, 1000),
+      Rect::from_ltrb(0, 0, 750, 1000),
+    ];
+    assert!(has_overlapping_zones(&overlapping));
+  }
+
+  #[test]
+  fn overlapping_zones_cycle_deterministically_by_index() {
+    let zones = [
+      Rect::from_ltrb(750, 0, 1000, 1000), // Zone 1 (1/4 right)
+      Rect::from_ltrb(0, 0, 1000, 1000),   // Zone 2 (1x1 full)
+      Rect::from_ltrb(0, 0, 750, 1000),    // Zone 3 (3/4 left)
+    ];
+
+    assert_eq!(
+      next_zone_in_direction(&zones, 0, &wm_platform::Direction::Right),
+      Some(zones[1].clone())
+    );
+    assert_eq!(
+      next_zone_in_direction(&zones, 1, &wm_platform::Direction::Right),
+      Some(zones[2].clone())
+    );
+    assert_eq!(
+      next_zone_in_direction(&zones, 2, &wm_platform::Direction::Right),
+      Some(zones[0].clone())
+    );
+    assert_eq!(
+      next_zone_in_direction(&zones, 0, &wm_platform::Direction::Left),
+      Some(zones[2].clone())
+    );
+    assert_eq!(
+      next_zone_in_direction(&zones, 2, &wm_platform::Direction::Left),
+      Some(zones[1].clone())
+    );
   }
 }
