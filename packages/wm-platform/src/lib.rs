@@ -101,3 +101,53 @@ pub fn is_ctrl_down() -> bool {
     false
   }
 }
+
+/// Spawns `exe_path` on Windows with `bInheritHandles = FALSE` and
+/// `CREATE_NO_WINDOW` so the child process cannot inherit any parent socket
+/// or file handles (e.g. IPC port `6123` or Settings UI port `6124`).
+#[cfg(target_os = "windows")]
+pub fn spawn_no_inherit(exe_path: &std::path::Path) -> crate::Result<()> {
+  use std::os::windows::ffi::OsStrExt;
+  use windows::core::{PCWSTR, PWSTR};
+  use windows::Win32::Foundation::CloseHandle;
+  use windows::Win32::System::Threading::{
+    CreateProcessW, CREATE_NO_WINDOW, PROCESS_INFORMATION, STARTUPINFOW,
+  };
+
+  let mut wide_path: Vec<u16> = exe_path
+    .as_os_str()
+    .encode_wide()
+    .chain(std::iter::once(0))
+    .collect();
+  let mut cmd_line: Vec<u16> = format!("\"{}\"", exe_path.display())
+    .encode_utf16()
+    .chain(std::iter::once(0))
+    .collect();
+
+  let startup = STARTUPINFOW {
+    cb: std::mem::size_of::<STARTUPINFOW>() as u32,
+    ..Default::default()
+  };
+  let mut proc_info = PROCESS_INFORMATION::default();
+
+  unsafe {
+    CreateProcessW(
+      PCWSTR(wide_path.as_ptr()),
+      PWSTR(cmd_line.as_mut_ptr()),
+      None,
+      None,
+      false, // bInheritHandles = FALSE: never inherit sockets/pipes/files
+      CREATE_NO_WINDOW,
+      None,
+      None,
+      &startup,
+      &mut proc_info,
+    )
+    .map_err(|e| crate::Error::Platform(e.to_string()))?;
+
+    let _ = CloseHandle(proc_info.hThread);
+    let _ = CloseHandle(proc_info.hProcess);
+  }
+
+  Ok(())
+}

@@ -574,30 +574,24 @@ fn setup_logging(verbosity: &Verbosity) -> anyhow::Result<()> {
 /// This assumes the watcher binary exists in the same directory as the
 /// WM binary.
 #[allow(unused)]
-fn start_watcher_process() -> anyhow::Result<tokio::process::Child, Error>
-{
+fn start_watcher_process() -> anyhow::Result<(), Error> {
   let watcher_path = env::current_exe()?
     .parent()
     .context("Failed to resolve path to the watcher process.")?
-    .join("powerwm-watcher");
-
-  // Explicitly redirect all stdio to null so Windows sets
-  // `bInheritHandles = FALSE` in `CreateProcessW`. This prevents
-  // `powerwm-watcher.exe` from inheriting listening socket handles (ports
-  // 6123/6124) and causing `os error 10048` if `powerwm.exe` dies abnormally.
-  let mut cmd = Command::new(&watcher_path);
-  cmd
-    .stdin(std::process::Stdio::null())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::null());
+    .join("powerwm-watcher.exe");
 
   #[cfg(target_os = "windows")]
   {
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    cmd.creation_flags(CREATE_NO_WINDOW);
+    wm_platform::spawn_no_inherit(&watcher_path)
+      .map_err(|e| anyhow::anyhow!("Failed to start watcher process: {e}"))
   }
-
-  cmd.spawn().context("Failed to start watcher process.")
+  #[cfg(not(target_os = "windows"))]
+  {
+    Command::new(&watcher_path)
+      .spawn()
+      .context("Failed to start watcher process.")?;
+    Ok(())
+  }
 }
 
 /// Updates the current process' PATH by querying the login shell.
