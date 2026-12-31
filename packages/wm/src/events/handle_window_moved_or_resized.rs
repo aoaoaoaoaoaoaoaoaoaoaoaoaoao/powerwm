@@ -370,9 +370,16 @@ pub fn update_floating_window_position(
     window.as_window_container()?
   );
 
-  // Update state with the new location of the floating window.
-  let remembered_frame = frame_position.clone();
-  window.set_floating_placement(frame_position);
+  // Subtract `total_border_delta` (including DWM `shadow_borders`) before
+  // storing `floating_placement`. `platform_sync` re-applies
+  // `total_border_delta` on redraw, so storing the raw OS frame causes windows
+  // like Zen/Firefox to grow by ~16×8px on every fullscreen/unfullscreen cycle.
+  let normalized_frame = window
+    .total_border_delta()
+    .map(|delta| frame_position.apply_delta(&delta.inverse(), None))
+    .unwrap_or(frame_position);
+  let remembered_frame = normalized_frame.clone();
+  window.set_floating_placement(normalized_frame);
   window.set_has_custom_floating_placement(true);
 
   if let Ok(wc) = window.as_window_container() {
