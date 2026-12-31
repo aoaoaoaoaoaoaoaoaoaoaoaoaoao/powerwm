@@ -611,3 +611,41 @@ pub fn clear_all_homes(state: &mut WmState) {
     write_json_atomic(&path, &state.custom.window_homes);
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn sample_home(is_zone: bool, layer_id: Option<u8>) -> WindowHome {
+    WindowHome {
+      monitor_id: "MON1".to_string(),
+      workspace_name: Some("1".to_string()),
+      is_zone,
+      layer_id,
+      x: 0,
+      y: 0,
+      w: 1200,
+      h: 900,
+    }
+  }
+
+  #[test]
+  fn normalize_homes_drops_floating_and_deduplicates_titles() {
+    let mut raw = HashMap::new();
+    raw.insert("clips|PopupClass|*".to_string(), sample_home(false, None));
+    raw.insert(
+      "zen|MozillaWindowClass|Tab One".to_string(),
+      sample_home(true, None),
+    );
+    raw.insert(
+      "zen|MozillaWindowClass|Tab Two".to_string(),
+      sample_home(true, Some(1)),
+    );
+
+    let cleaned = normalize_homes(raw);
+    assert_eq!(cleaned.len(), 1);
+    let zen = cleaned.get("zen|MozillaWindowClass|*").unwrap();
+    assert!(zen.is_zone);
+    assert_eq!(zen.layer_id, Some(1));
+  }
+}

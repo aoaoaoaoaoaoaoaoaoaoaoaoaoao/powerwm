@@ -1470,3 +1470,51 @@ fn cleanup_old_tiling_parent(
       .queue_containers_to_redraw(floated.tiling_siblings());
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  fn zone(x: f32, y: f32, w: f32, h: f32) -> LayerZoneRect {
+    LayerZoneRect { x, y, w, h }
+  }
+
+  #[test]
+  fn single_zone_resolves_to_working_area() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 500);
+    let zones = [zone(0.0, 0.0, 0.5, 1.0), zone(0.5, 0.0, 0.5, 1.0)];
+    let left = resolve_custom_zone_rect(&zones, &Point { x: 100, y: 250 }, &bounds, 0).unwrap();
+    let right = resolve_custom_zone_rect(&zones, &Point { x: 900, y: 250 }, &bounds, 0).unwrap();
+    assert_eq!(left, Rect::from_ltrb(0, 0, 500, 500));
+    assert_eq!(right, Rect::from_ltrb(500, 0, 1000, 500));
+  }
+
+  #[test]
+  fn overlapping_zones_split_vertically_top_smaller_bottom_larger() {
+    let bounds = Rect::from_ltrb(0, 0, 1000, 1000);
+    // Centered 16:9-like zone (area 0.70) overlapping left/right 1/2 (area 0.50).
+    let zones = [
+      zone(0.15, 0.0, 0.70, 1.0),
+      zone(0.0, 0.0, 0.50, 1.0),
+      zone(0.50, 0.0, 0.50, 1.0),
+    ];
+
+    // Top-left overlap -> left 1/2
+    let tl = resolve_custom_zone_rect(&zones, &Point { x: 300, y: 200 }, &bounds, 0).unwrap();
+    assert_eq!(tl, Rect::from_ltrb(0, 0, 500, 1000));
+
+    // Top-right overlap -> right 1/2
+    let tr = resolve_custom_zone_rect(&zones, &Point { x: 700, y: 200 }, &bounds, 0).unwrap();
+    assert_eq!(tr, Rect::from_ltrb(500, 0, 1000, 1000));
+
+    // Bottom overlap (left or right of center) -> centered 16:9
+    let bl = resolve_custom_zone_rect(&zones, &Point { x: 300, y: 800 }, &bounds, 0).unwrap();
+    let br = resolve_custom_zone_rect(&zones, &Point { x: 700, y: 800 }, &bounds, 0).unwrap();
+    assert_eq!(bl, Rect::from_ltrb(150, 0, 850, 1000));
+    assert_eq!(br, Rect::from_ltrb(150, 0, 850, 1000));
+
+    // Far bottom-left outside 16:9 -> left 1/2
+    let far = resolve_custom_zone_rect(&zones, &Point { x: 50, y: 800 }, &bounds, 0).unwrap();
+    assert_eq!(far, Rect::from_ltrb(0, 0, 500, 1000));
+  }
+}
