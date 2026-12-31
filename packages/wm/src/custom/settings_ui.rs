@@ -82,6 +82,7 @@ pub fn start_server(
     }
   };
   let port = listener.local_addr().ok()?.port();
+  let csrf_token = Arc::new(uuid::Uuid::new_v4().to_string());
   let live = Arc::new(RwLock::new(UiLiveSnapshot::default()));
   let live_clone = Arc::clone(&live);
 
@@ -90,8 +91,9 @@ pub fn start_server(
       let cfg = config_path.clone();
       let live_ref = Arc::clone(&live_clone);
       let tx = cmd_tx.clone();
+      let token = Arc::clone(&csrf_token);
       thread::spawn(move || {
-        handle_client(stream, &cfg, &live_ref, &tx);
+        handle_client(stream, &cfg, &live_ref, &tx, port, &token);
       });
     }
   });
@@ -129,40 +131,178 @@ pub fn open_in_browser(port: u16) {
   }
 }
 
+const MAX_HEADER_BYTES: usize = 65_536;
+const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+fn header_value<'a>(headers: &'a str, name: &str) -> Option<&'a str> {
+  headers.lines().skip(1).find_map(|line| {
+    let (k, v) = line.split_once(':')?;
+    if k.trim().eq_ignore_ascii_case(name) {
+      Some(v.trim())
+    } else {
+      None
+    }
+  })
+}
+
+fn is_allowed_host(host: &str, port: u16) -> bool {
+  host.eq_ignore_ascii_case(&format!("127.0.0.1:{port}"))
+    || host.eq_ignore_ascii_case(&format!("localhost:{port}"))
+}
+
+fn is_allowed_origin(origin: &str, port: u16) -> bool {
+  let o = origin.trim_end_matches('/');
+  o.eq_ignore_ascii_case(&format!("http://127.0.0.1:{port}"))
+    || o.eq_ignore_ascii_case(&format!("http://localhost:{port}"))
+}
+
+fn is_allowed_referer(referer: &str, port: u16) -> bool {
+  for prefix in [
+    format!("http://127.0.0.1:{port}/"),
+    format!("http://localhost:{port}/"),
+    format!("http://127.0.0.1:{port}"),
+    format!("http://localhost:{port}"),
+  ] {
+    if referer.len() >= prefix.len()
+      && referer[..prefix.len()].eq_ignore_ascii_case(&prefix)
+    {
+      if prefix.ends_with('/') || referer.len() == prefix.len() {
+        return true;
+      }
+    }
+  }
+  false
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+  if a.len() != b.len() {
+    return false;
+  }
+  let mut diff = 0u8;
+  for (&x, &y) in a.iter().zip(b.iter()) {
+    diff |= x ^ y;
+  }
+  diff == 0
+}
+
 fn handle_client(
   mut stream: TcpStream,
   config_path: &PathBuf,
   live: &Arc<RwLock<UiLiveSnapshot>>,
   cmd_tx: &mpsc::UnboundedSender<InvokeCommand>,
+  port: u16,
+  csrf_token: &str,
 ) {
-  let mut buf = vec![0u8; 65536];
+  let mut buf = vec![0u8; MAX_HEADER_BYTES];
   let n = match stream.read(&mut buf) {
     Ok(n) if n > 0 => n,
     _ => return,
   };
 
   let raw = String::from_utf8_lossy(&buf[..n]);
-  let mut lines = raw.lines();
-  let req_line = lines.next().unwrap_or("");
+  let header_end_pos = match raw.find("\r\n\r\n") {
+    Some(pos) => pos,
+    None => {
+      respond(
+        &mut stream,
+        "431 Request Header Fields Too Large",
+        "text/plain",
+        "Headers too large or incomplete",
+      );
+      return;
+    }
+  };
+  let headers_str = &raw[..header_end_pos];
+  let header_end = header_end_pos + 4;
+
+  let req_line = headers_str.lines().next().unwrap_or("");
   let mut parts = req_line.split_whitespace();
   let method = parts.next().unwrap_or("");
   let path = parts.next().unwrap_or("/");
 
-  // Read full Content-Length body if needed.
-  let content_length = raw
-    .lines()
-    .find_map(|l| {
-      let lower = l.to_ascii_lowercase();
-      lower
-        .strip_prefix("content-length:")
-        .and_then(|v| v.trim().parse::<usize>().ok())
-    })
-    .unwrap_or(0);
+  // Enforce strict Host header to prevent DNS rebinding.
+  let host_ok = header_value(headers_str, "host")
+    .is_some_and(|h| is_allowed_host(h, port));
+  if !host_ok {
+    respond(&mut stream, "403 Forbidden", "text/plain", "Forbidden host");
+    return;
+  }
 
-  let header_end = raw.find("\r\n\r\n").map(|i| i + 4).unwrap_or(n);
+  // Validate Origin/Referer on any request that includes Origin.
+  if let Some(origin) = header_value(headers_str, "origin") {
+    if !is_allowed_origin(origin, port) {
+      respond(&mut stream, "403 Forbidden", "text/plain", "Forbidden origin");
+      return;
+    }
+  }
+
+  // Parse and cap Content-Length to prevent unbounded memory allocation.
+  let content_length = match header_value(headers_str, "content-length") {
+    Some(v) => match v.parse::<usize>() {
+      Ok(len) if len <= MAX_BODY_BYTES => len,
+      Ok(_) => {
+        respond(
+          &mut stream,
+          "413 Payload Too Large",
+          "application/json",
+          r#"{"ok":false,"error":"Payload too large"}"#,
+        );
+        return;
+      }
+      Err(_) => {
+        respond(
+          &mut stream,
+          "400 Bad Request",
+          "application/json",
+          r#"{"ok":false,"error":"Invalid Content-Length"}"#,
+        );
+        return;
+      }
+    },
+    None => 0,
+  };
+
+  // Require CSRF token, same-origin Origin/Referer, and JSON Content-Type on
+  // all state-changing POST requests.
+  if method == "POST" {
+    let origin_or_ref_ok = match header_value(headers_str, "origin") {
+      Some(origin) => is_allowed_origin(origin, port),
+      None => header_value(headers_str, "referer")
+        .is_some_and(|r| is_allowed_referer(r, port)),
+    };
+    if !origin_or_ref_ok {
+      respond(&mut stream, "403 Forbidden", "application/json", r#"{"ok":false,"error":"Missing or invalid origin"}"#);
+      return;
+    }
+
+    let ctype_ok = header_value(headers_str, "content-type")
+      .and_then(|v| v.split(';').next())
+      .is_some_and(|mt| mt.trim().eq_ignore_ascii_case("application/json"));
+    if !ctype_ok {
+      respond(
+        &mut stream,
+        "415 Unsupported Media Type",
+        "application/json",
+        r#"{"ok":false,"error":"Expected application/json"}"#,
+      );
+      return;
+    }
+
+    let token_ok = header_value(headers_str, "x-powerwm-token")
+      .is_some_and(|t| constant_time_eq(t.as_bytes(), csrf_token.as_bytes()));
+    if !token_ok {
+      respond(&mut stream, "403 Forbidden", "application/json", r#"{"ok":false,"error":"Invalid CSRF token"}"#);
+      return;
+    }
+  }
+
   let mut body = buf[header_end.min(n)..n].to_vec();
+  if body.len() > content_length {
+    body.truncate(content_length);
+  }
   while body.len() < content_length {
-    let mut chunk = vec![0u8; 4096];
+    let remaining = content_length - body.len();
+    let mut chunk = vec![0u8; remaining.min(8192)];
     match stream.read(&mut chunk) {
       Ok(0) | Err(_) => break,
       Ok(m) => body.extend_from_slice(&chunk[..m]),
@@ -171,7 +311,8 @@ fn handle_client(
 
   match (method, path) {
     ("GET", "/") => {
-      respond(&mut stream, "200 OK", "text/html; charset=utf-8", SETTINGS_HTML);
+      let html = SETTINGS_HTML.replace("__POWERWM_CSRF_TOKEN__", csrf_token);
+      respond(&mut stream, "200 OK", "text/html; charset=utf-8", &html);
     }
     ("GET", "/api/state") => {
       let state_json = build_state_json(config_path, live);
@@ -955,6 +1096,18 @@ const SETTINGS_HTML: &str = r##"<!doctype html>
 <div class="toast" id="toast">Saved &amp; applied!</div>
 
 <script>
+const CSRF_TOKEN = '__POWERWM_CSRF_TOKEN__';
+function apiPost(url, bodyObj) {
+  return fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-PowerWM-Token': CSRF_TOKEN,
+    },
+    body: JSON.stringify(bodyObj || {}),
+  });
+}
+
 let appState = null;
 let selectedMon = null;
 let selectedLayer = 'alt';
@@ -1663,11 +1816,7 @@ function renderHomes() {
     rm.className = 'rm-btn';
     rm.textContent = 'Remove';
     rm.onclick = async () => {
-      await fetch('/api/home/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: h.key }),
-      });
+      await apiPost('/api/home/delete', { key: h.key });
       showToast(`Removed home for ${h.process}`, true);
       setTimeout(async () => { await refreshState(); renderHomes(); }, 250);
     };
@@ -1692,12 +1841,12 @@ function renderPresets() {
     const btns = document.createElement('div'); btns.className = 'row';
     const applyBtn = document.createElement('button'); applyBtn.className = 'tool-btn primary'; applyBtn.textContent = 'Apply';
     applyBtn.onclick = async () => {
-      await fetch('/api/preset/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: p.name }) });
+      await apiPost('/api/preset/apply', { name: p.name });
       showToast(`Applied preset "${p.name}"`, true);
     };
     const delBtn = document.createElement('button'); delBtn.className = 'rm-btn'; delBtn.textContent = 'Delete';
     delBtn.onclick = async () => {
-      await fetch('/api/preset/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: p.name }) });
+      await apiPost('/api/preset/delete', { name: p.name });
       await refreshState(); renderPresets();
     };
     btns.appendChild(applyBtn); btns.appendChild(delBtn);
@@ -1820,7 +1969,7 @@ document.getElementById('undoBtn').onclick = () => {
 });
 
 document.getElementById('clearHomesBtn').onclick = async () => {
-  await fetch('/api/home/clear', { method: 'POST' });
+  await apiPost('/api/home/clear', {});
   showToast('Cleared all window homes', true);
   setTimeout(async () => { await refreshState(); renderHomes(); }, 250);
 };
@@ -1829,7 +1978,7 @@ document.getElementById('savePresetBtn').onclick = async () => {
   const inp = document.getElementById('presetNameInput');
   const name = inp.value.trim();
   if (!name) { showToast('Enter a preset name first', false); return; }
-  const res = await fetch('/api/preset/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+  const res = await apiPost('/api/preset/save', { name });
   const data = await res.json();
   if (data.ok) {
     inp.value = ''; showToast(`Saved preset "${name}"`, true);
@@ -1838,17 +1987,13 @@ document.getElementById('savePresetBtn').onclick = async () => {
 };
 
 document.getElementById('saveBtn').onclick = async () => {
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const res = await apiPost('/api/save', {
       layers: appState.layers,
       hidden_taskbar_monitors: appState.hidden_taskbar_monitors || [],
       window_homes_enabled: appState.window_homes_enabled !== false,
       layer0_tiling_enabled: !!appState.layer0_tiling_enabled,
       hotkeys: appState.hotkeys,
-    }),
-  });
+    });
   const data = await res.json();
   if (data.ok) clearDirty();
   showToast(data.ok ? 'Saved & applied!' : ('Error: ' + data.error), data.ok);
