@@ -44,6 +44,8 @@ struct SettingsPayload {
   hidden_taskbar_monitors: Vec<serde_json::Value>,
   #[serde(default)]
   window_homes_enabled: Option<bool>,
+  #[serde(default)]
+  layer0_tiling_enabled: Option<bool>,
   hotkeys: Vec<HotkeyEntry>,
 }
 
@@ -423,6 +425,12 @@ fn build_state_json(
     .and_then(|v| v.as_bool())
     .unwrap_or(true);
 
+  let layer0_tiling_enabled = doc
+    .get("general")
+    .and_then(|g| g.get("layer0_tiling_enabled"))
+    .and_then(|v| v.as_bool())
+    .unwrap_or(false);
+
   let homes_map = crate::custom::homes::load_homes_file();
   let mut window_homes: Vec<serde_json::Value> = homes_map
     .iter()
@@ -458,6 +466,7 @@ fn build_state_json(
     "layers": layers,
     "hidden_taskbar_monitors": hidden_taskbar_monitors,
     "window_homes_enabled": window_homes_enabled,
+    "layer0_tiling_enabled": layer0_tiling_enabled,
     "window_homes": window_homes,
     "hotkeys": hotkeys,
     "stock_hotkeys": stock_hotkeys,
@@ -500,6 +509,12 @@ fn save_to_config(
     if let Some(enabled) = payload.window_homes_enabled {
       general.insert(
         serde_yaml::Value::String("window_homes_enabled".to_string()),
+        serde_yaml::Value::Bool(enabled),
+      );
+    }
+    if let Some(enabled) = payload.layer0_tiling_enabled {
+      general.insert(
+        serde_yaml::Value::String("layer0_tiling_enabled".to_string()),
         serde_yaml::Value::Bool(enabled),
       );
     }
@@ -854,6 +869,7 @@ const SETTINGS_HTML: &str = r##"<!doctype html>
           <button class="layer-pill" data-layer="ctrl" style="--pill-c:#be78ff"><span class="dot"></span>Layer 3 · Ctrl</button>
         </div>
         <div class="layer-opts">
+          <label id="l0TilingWrap" class="hidden" title="When off (default), plain drags behave like normal Windows (free-floating) and windows only snap when holding Alt/Shift/Ctrl"><input type="checkbox" id="l0TilingChk" />Enable Layer 0 tiling</label>
           <label><input type="checkbox" id="layerEnabled" /><span id="layerEnabledLbl">Enabled</span></label>
           <label title="When dropping/moving into an occupied zone, swap with the window you left (unchecked = allow overlap)"><input type="checkbox" id="layerSwapOccupied" />Auto-swap occupied</label>
           <label>Color <input type="color" id="layerColor" /></label>
@@ -1165,8 +1181,13 @@ function renderCanvas() {
   document.getElementById('layerEnabled').checked = !!lc.enabled;
   document.getElementById('layerSwapOccupied').checked = !!lc.swap_occupied;
   document.getElementById('layerColor').value = color;
+  const l0Wrap = document.getElementById('l0TilingWrap');
+  const l0Chk = document.getElementById('l0TilingChk');
+  l0Wrap.classList.toggle('hidden', selectedLayer !== 'default');
+  l0Chk.checked = !!appState.layer0_tiling_enabled;
+  l0Chk.onchange = () => { appState.layer0_tiling_enabled = l0Chk.checked; markDirty(); };
   document.getElementById('layerEnabledLbl').textContent =
-    selectedLayer === 'default' ? 'Override tiling' : 'Enabled';
+    selectedLayer === 'default' ? 'Custom zones' : 'Enabled';
 
   canvas.innerHTML = '';
   canvas.className = 'fz-canvas' + (lc.enabled ? '' : ' disabled');
@@ -1824,6 +1845,7 @@ document.getElementById('saveBtn').onclick = async () => {
       layers: appState.layers,
       hidden_taskbar_monitors: appState.hidden_taskbar_monitors || [],
       window_homes_enabled: appState.window_homes_enabled !== false,
+      layer0_tiling_enabled: !!appState.layer0_tiling_enabled,
       hotkeys: appState.hotkeys,
     }),
   });

@@ -10,7 +10,7 @@
 
 | Feature | Stock GlazeWM | PowerToys FancyZones | **PowerWM** |
 | :--- | :---: | :---: | :---: |
-| Real tiling engine (splits, gaps, keyboard tree) | Yes | No | Yes |
+| Real tiling engine (splits, gaps, keyboard tree) | Yes | No | **Optional (Layer 0, off by default)** |
 | Multiple independent hold-and-drop layers (`Alt`, `Shift`, `Ctrl`) | No | Single active layout | **Yes (4 layers per monitor)** |
 | Visual drag-and-drop zone editor | No (YAML only) | Yes (pixel/relative) | **Yes (fraction-based web UI)** |
 | Snap zones by exact fractions (`1/2`, `1/3`, `2/3`, `3/4`, `16:9`) | No | No | **Yes** |
@@ -26,7 +26,7 @@
 ## Key Features
 
 - **4 Independent Hold-and-Drop Layers**
-  - **Layer 0 (`Default`, Blue `#8dbcff`):** Regular GlazeWM tiling (optional custom zones disabled by default).
+  - **Layer 0 (`Default`, Blue `#8dbcff`):** **Optional and off by default.** When off (along with `initial_state: floating`), opening and dragging windows behaves like normal Windows (free-floating, no snapping) until you hold `Alt`, `Shift`, or `Ctrl`. Turn **Enable Layer 0 tiling** on in **Settings → Zones & Layers → Layer 0** (or enable custom Layer 0 zones) whenever you want tiling.
   - **Layer 1 (`Alt`, Green `#4ee0a8`):** Custom fraction zones. Pure `Alt` is reserved exclusively for Layer 1.
   - **Layer 2 (`Shift`, Yellow `#ffc864`):** Custom fraction zones (e.g. centered `16:9` calculated against usable working area minus taskbar).
   - **Layer 3 (`Ctrl`, Purple `#be78ff`):** Custom fraction zones.
@@ -66,7 +66,7 @@
 | Minimize / Close | **`Alt + Shift + M`** / **`Alt + Shift + Q`** |
 | Pause / Reload config / Exit | **`Alt + Shift + P`** / **`R`** / **`E`** |
 
-> All `general.layers`, `hidden_taskbar_monitors`, and `window_homes_enabled` settings are stored in `~/.glzr/glazewm/config.yaml`.
+> All `general.layers`, `layer0_tiling_enabled`, `hidden_taskbar_monitors`, and `window_homes_enabled` settings are stored in `~/.glzr/glazewm/config.yaml`.
 
 ## Building from Source (Windows)
 

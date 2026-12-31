@@ -491,6 +491,9 @@ pub fn move_window_in_layer(
           }
         }
       }
+      if !config.value.general.layer0_tiling_enabled {
+        return Ok(());
+      }
       move_window_in_tiling_layer(window, direction, state, config)
     }
     "alt" | "layer1" | "1" => {
@@ -975,7 +978,13 @@ pub fn update_preview(
     }
 
     // Default (Layer 0 with custom zones disabled, or no modifier held):
-    // show classic GlazeWM tiling drop preview.
+    // only show classic GlazeWM tiling drop preview when Layer 0 tiling is
+    // enabled; otherwise plain drag behaves like normal Windows (free-move).
+    if !config.value.general.layer0_tiling_enabled {
+      state.hide_drop_preview();
+      return;
+    }
+
     let is_tile_like = window
       .active_drag()
       .is_some_and(|d| {

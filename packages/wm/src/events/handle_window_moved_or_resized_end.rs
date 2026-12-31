@@ -122,9 +122,15 @@ pub fn handle_window_moved_or_resized_end(
         return Ok(());
       }
 
-      if active_drag.is_from_floating
-        && !state.custom.snapped_windows.contains(&window.id())
+      if !config.value.general.layer0_tiling_enabled
+        || (active_drag.is_from_floating
+          && !state.custom.snapped_windows.contains(&window.id()))
       {
+        // Either Layer 0 tiling is off (plain drag behaves like normal Windows)
+        // or the window was already free-floating: release from any zone and
+        // keep it free-floating right where the user dropped it.
+        state.custom.snapped_windows.remove(&window.id());
+        state.custom.window_layers.remove(&window.id());
         update_floating_window_position(
           window,
           window.native_properties().frame,

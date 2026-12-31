@@ -109,6 +109,12 @@ pub struct GeneralConfig {
   /// home spot in `window_homes.json`.
   #[serde(default = "default_true")]
   pub window_homes_enabled: bool,
+
+  /// Whether plain (no-modifier) drags and `Win + Arrow` use GlazeWM's
+  /// Layer 0 tiling. When `false` (default), plain drags behave like normal
+  /// Windows (free-floating) and windows only snap when holding Alt/Shift/Ctrl.
+  #[serde(default)]
+  pub layer0_tiling_enabled: bool,
 }
 
 fn default_true() -> bool {
@@ -138,6 +144,7 @@ impl Default for GeneralConfig {
       layers: Vec::new(),
       hidden_taskbar_monitors: Vec::new(),
       window_homes_enabled: true,
+      layer0_tiling_enabled: false,
     }
   }
 }
