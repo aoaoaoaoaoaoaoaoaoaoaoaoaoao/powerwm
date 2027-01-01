@@ -421,10 +421,8 @@ fn handle_maximized_drag_event(
 
   match ev {
     wm_platform::MaximizedDragEvent::Started { .. } => {
-      let frame = window
-        .native()
-        .frame()
-        .unwrap_or_else(|_| window.native_properties().frame);
+      let frame_opt = { window.native().frame().ok() };
+      let frame = frame_opt.unwrap_or_else(|| window.native_properties().frame);
       window.set_active_drag(Some(ActiveDrag {
         operation: Some(ActiveDragOperation::Move),
         is_from_floating: false,
@@ -455,14 +453,18 @@ fn handle_maximized_drag_event(
       Ok(())
     }
     wm_platform::MaximizedDragEvent::Moved { .. } => {
-      if let Ok(frame) = window.native().frame() {
+      // Drop the `Ref` from `window.native()` before calling `borrow_mut()`
+      // inside `update_native_properties()` (otherwise RefCell panics).
+      let frame_opt = { window.native().frame().ok() };
+      if let Some(frame) = frame_opt {
         window.update_native_properties(|p| p.frame = frame);
       }
       custom::layers::update_preview(&window, &mut wm.state, config);
       Ok(())
     }
     wm_platform::MaximizedDragEvent::Ended { .. } => {
-      if let Ok(frame) = window.native().frame() {
+      let frame_opt = { window.native().frame().ok() };
+      if let Some(frame) = frame_opt {
         window.update_native_properties(|p| {
           p.frame = frame;
           p.is_maximized = false;
