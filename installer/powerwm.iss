@@ -2,7 +2,7 @@
 ; Build: iscc installer\powerwm.iss
 
 #define MyAppName "PowerWM"
-#define MyAppVersion "0.5.3"
+#define MyAppVersion "0.5.4"
 #define MyAppPublisher "PowerWM"
 #define MyAppURL "https://github.com/aoaoaoaoaoaoaoaoaoaoaoaoaoao/powerwm"
 #define MyAppExeName "powerwm.exe"
