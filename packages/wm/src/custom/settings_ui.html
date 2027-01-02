@@ -630,6 +630,10 @@
   </div>
 
   <div class="side-footer">
+    <div class="seg-group" id="langSeg" style="width:100%;justify-content:center;">
+      <button data-lang="en" style="flex:1;">EN</button>
+      <button data-lang="ru" style="flex:1;">RU</button>
+    </div>
     <div class="dirty-note" id="dirtyNote"></div>
     <button class="save-btn" id="saveBtn">Save changes</button>
   </div>
@@ -767,6 +771,132 @@
 
 <script>
 const CSRF_TOKEN = '__POWERWM_CSRF_TOKEN__';
+
+const I18N = {
+  en: {
+    nav_layers: 'Zones', nav_taskbar: 'Taskbar', nav_exclusions: 'Exclusions', nav_hotkeys: 'Hotkeys', nav_presets: 'Homes & Presets',
+    displays: 'Displays', layers: 'Layers', add_layer: '+ Add layer', save: 'Save changes', unsaved: 'Unsaved changes', saved: 'Saved changes',
+    main_tag: '(Main)', hotkey_lbl: 'Hotkey', none: 'None', tiling: 'Tiling', enabled: 'Enabled', custom_zones: 'Custom zones',
+    auto_swap: 'Auto-swap', color: 'Color', remove: 'Remove', delete: 'Delete', undo: 'Undo', dup: 'Duplicate', clear_all: 'Clear all',
+    add_zone: '+ Add zone', split_v: 'Split L/R', split_h: 'Split T/B',
+    zone_sub_hint: 'click and drag empty space to draw a zone.',
+    empty_canvas: 'Drag anywhere here to draw a zone',
+    no_zones: 'No zones yet', select_zone: 'Select a zone', zone_word: 'Zone',
+    hint_line: 'Drag empty space to draw a zone • Drag edges to resize • Hold Shift for freehand • Delete removes selected • Ctrl+Z undoes',
+    no_layers: 'No layers', no_layers_hint: 'Click "+ Add layer" in the sidebar to create one.',
+    conflict: (name, mod) => `Conflict: "${name}" also uses ${mod} on this display.`,
+    tb_title: 'Taskbar', tb_sub: 'Choose which displays show the Windows taskbar. Hidden taskbars are always restored when PowerWM exits.',
+    screen_word: 'Screen',
+    ex_title: 'Exclusions', ex_sub: 'Excluded apps are completely ignored by PowerWM (never snapped, tiled, or moved). Other regex rules in config.yaml are preserved untouched.',
+    ex_ph: 'Process name (e.g. mpv, Pictus, obs64)', ex_add: 'Add app', ex_head: 'Excluded apps', ex_open: 'Currently open apps', ex_empty: 'No excluded apps yet.',
+    hk_title: 'Hotkeys', hk_sub: 'Click any binding to record new keys. Extra bindings in config.yaml are preserved when you save.',
+    press_keys: 'Press keys...', other_binds: 'Other bindings (preserved)',
+    hp_title: 'Homes & Presets', hp_sub: 'Window Homes remember where snapped apps belong. Presets let you recall a full multi-monitor layout with one hotkey.',
+    wh_head: 'Window Homes', wh_title: 'Restore snapped windows to their saved home', wh_sub: 'Free-floating windows are ignored. Homes are tracked per app.',
+    reset_all: 'Reset all', wh_empty: 'No saved window homes yet. Snap any window into a layer zone to remember it.',
+    pr_head: 'Layout Presets', pr_ph: 'Preset name (e.g. 1, work, gaming)', pr_save: 'Save current layout', pr_empty: 'No presets saved yet.', pr_apply: 'Apply',
+    windows_word: 'windows', cleared_homes: 'Cleared all window homes',
+    q_full: 'Full', q_halves: 'Halves', q_thirds: 'Thirds', q_cols: '2 Cols', q_rows: '2 Rows',
+    kind_vert: 'Vertical', kind_uw: 'Ultrawide', kind_4k: '4K Display', kind_disp: 'Display',
+  },
+  ru: {
+    nav_layers: 'Зоны', nav_taskbar: 'Панель задач', nav_exclusions: 'Исключения', nav_hotkeys: 'Клавиши', nav_presets: 'Дома и пресеты',
+    displays: 'Экраны', layers: 'Слои', add_layer: '+ Добавить слой', save: 'Сохранить', unsaved: 'Есть несохранённые изменения', saved: 'Сохранено',
+    main_tag: '(Основной)', hotkey_lbl: 'Модификатор', none: 'Нет', tiling: 'Тайлинг', enabled: 'Вкл.', custom_zones: 'Свои зоны',
+    auto_swap: 'Авто-обмен', color: 'Цвет', remove: 'Убрать', delete: 'Удалить', undo: 'Отменить', dup: 'Дублировать', clear_all: 'Очистить',
+    add_zone: '+ Зона', split_v: 'Делить ←→', split_h: 'Делить ↑↓',
+    zone_sub_hint: 'зажмите и тяните по пустому месту, чтобы нарисовать зону.',
+    empty_canvas: 'Потяните здесь, чтобы создать зону',
+    no_zones: 'Зон пока нет', select_zone: 'Выберите зону', zone_word: 'Зона',
+    hint_line: 'Тяните пустое место для новой зоны • Края для размера • Shift — без сетки • Delete удаляет • Ctrl+Z отменяет',
+    no_layers: 'Нет слоёв', no_layers_hint: 'Нажмите «+ Добавить слой» слева, чтобы создать слой.',
+    conflict: (name, mod) => `Конфликт: слой «${name}» тоже использует ${mod} на этом экране.`,
+    tb_title: 'Панель задач', tb_sub: 'Выберите экраны, где отображается панель задач Windows. Скрытые панели всегда возвращаются при выходе из PowerWM.',
+    screen_word: 'Экран',
+    ex_title: 'Исключения', ex_sub: 'Исключённые приложения полностью игнорируются PowerWM. Остальные regex-правила в config.yaml не затрагиваются.',
+    ex_ph: 'Имя процесса (напр. mpv, obs64)', ex_add: 'Добавить', ex_head: 'Исключённые приложения', ex_open: 'Открытые сейчас', ex_empty: 'Исключений пока нет.',
+    hk_title: 'Горячие клавиши', hk_sub: 'Нажмите на сочетание, чтобы записать новое. Дополнительные привязки из config.yaml сохраняются.',
+    press_keys: 'Нажмите клавиши...', other_binds: 'Прочие привязки (сохраняются)',
+    hp_title: 'Дома и пресеты', hp_sub: 'Дома окон запоминают зоны закреплённых приложений. Пресеты возвращают всю раскладку одной клавишей.',
+    wh_head: 'Дома окон', wh_title: 'Возвращать закреплённые окна в их зону', wh_sub: 'Свободные окна не сохраняются. Один дом на приложение.',
+    reset_all: 'Сбросить все', wh_empty: 'Сохранённых домов пока нет. Закрепите окно в зоне, чтобы запомнить его.',
+    pr_head: 'Пресеты раскладок', pr_ph: 'Имя пресета (напр. 1, work, game)', pr_save: 'Сохранить текущую раскладку', pr_empty: 'Пресетов пока нет.', pr_apply: 'Применить',
+    windows_word: 'окон', cleared_homes: 'Все дома окон очищены',
+    q_full: 'Весь экран', q_halves: 'Пополам', q_thirds: 'Трети', q_cols: '2 колонки', q_rows: '2 строки',
+    kind_vert: 'Вертикальный', kind_uw: 'Ультраширокий', kind_4k: '4K экран', kind_disp: 'Экран',
+  },
+};
+
+let currentLang = (() => {
+  try {
+    const saved = localStorage.getItem('powerwm_lang');
+    if (saved === 'ru' || saved === 'en') return saved;
+  } catch {}
+  return (navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+})();
+
+function t(k) { return (I18N[currentLang] && I18N[currentLang][k]) || I18N.en[k] || k; }
+
+function applyLang() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('active', b.dataset.lang === currentLang));
+  const navMap = { layers: 'nav_layers', taskbar: 'nav_taskbar', exclusions: 'nav_exclusions', hotkeys: 'nav_hotkeys', presets: 'nav_presets' };
+  document.querySelectorAll('#mainNav button').forEach(b => { if (navMap[b.dataset.tab]) b.textContent = t(navMap[b.dataset.tab]); });
+  const sideLabels = document.querySelectorAll('#zoneSidebarControls .side-label');
+  if (sideLabels[0]) sideLabels[0].textContent = t('displays');
+  if (sideLabels[1]) sideLabels[1].textContent = t('layers');
+  document.getElementById('addLayerBtn').textContent = t('add_layer');
+  document.getElementById('saveBtn').textContent = t('save');
+  if (dirty) document.getElementById('dirtyNote').textContent = t('unsaved');
+  document.getElementById('addZoneBtn').textContent = t('add_zone');
+  document.getElementById('splitVBtn').textContent = t('split_v');
+  document.getElementById('splitHBtn').textContent = t('split_h');
+  document.getElementById('dupZoneBtn').textContent = t('dup');
+  document.getElementById('undoBtn').textContent = t('undo');
+  document.getElementById('delZoneBtn').textContent = t('delete');
+  document.getElementById('clearAllBtn').textContent = t('clear_all');
+  document.getElementById('removeLayerBtn').textContent = t('remove');
+  const hl = document.querySelector('.hint-line'); if (hl) hl.textContent = t('hint_line');
+  const setText = (sel, key) => { const el = document.querySelector(sel); if (el) el.textContent = t(key); };
+  setText('#tab-taskbar .page-title', 'tb_title');
+  setText('#tab-taskbar .page-sub', 'tb_sub');
+  setText('#tab-exclusions .page-title', 'ex_title');
+  setText('#tab-exclusions .page-sub', 'ex_sub');
+  const exIn = document.getElementById('exclInput'); if (exIn) exIn.placeholder = t('ex_ph');
+  setText('#addExclBtn', 'ex_add');
+  const exHeads = document.querySelectorAll('#tab-exclusions .section-head');
+  if (exHeads[0]) exHeads[0].textContent = t('ex_head');
+  if (exHeads[1]) exHeads[1].textContent = t('ex_open');
+  setText('#tab-hotkeys .page-title', 'hk_title');
+  setText('#tab-hotkeys .page-sub', 'hk_sub');
+  setText('#tab-presets .page-title', 'hp_title');
+  setText('#tab-presets .page-sub', 'hp_sub');
+  const hpHeads = document.querySelectorAll('#tab-presets .section-head');
+  if (hpHeads[0]) hpHeads[0].textContent = t('wh_head');
+  if (hpHeads[1]) hpHeads[1].textContent = t('pr_head');
+  setText('#tab-presets .win-row-title', 'wh_title');
+  setText('#tab-presets .win-row-sub', 'wh_sub');
+  setText('#clearHomesBtn', 'reset_all');
+  const prIn = document.getElementById('presetNameInput'); if (prIn) prIn.placeholder = t('pr_ph');
+  setText('#savePresetBtn', 'pr_save');
+  if (appState) {
+    renderMonitors();
+    renderEditor();
+    renderTaskbar();
+    renderExclusions();
+    renderHotkeys();
+    renderHomes();
+    renderPresets();
+  }
+}
+
+document.querySelectorAll('#langSeg button').forEach(btn => {
+  btn.onclick = () => {
+    currentLang = btn.dataset.lang;
+    try { localStorage.setItem('powerwm_lang', currentLang); } catch {}
+    applyLang();
+  };
+});
 function apiPost(url, bodyObj) {
   return fetch(url, {
     method: 'POST',
@@ -799,11 +929,11 @@ const FRAC_OPTS = [
 const isPortrait = (m) => (m.height || 1080) > (m.width || 1920);
 
 const QUICK_LAYOUTS = [
-  { name: () => 'Full', zones: () => [{ x: 0, y: 0, w: 1, h: 1 }] },
-  { name: () => 'Halves', zones: (m) => isPortrait(m)
+  { name: () => t('q_full'), zones: () => [{ x: 0, y: 0, w: 1, h: 1 }] },
+  { name: () => t('q_halves'), zones: (m) => isPortrait(m)
     ? [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }]
     : [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }] },
-  { name: () => 'Thirds', zones: (m) => isPortrait(m)
+  { name: () => t('q_thirds'), zones: (m) => isPortrait(m)
     ? [{ x: 0, y: 0, w: 1, h: 1/3 }, { x: 0, y: 1/3, w: 1, h: 1/3 }, { x: 0, y: 2/3, w: 1, h: 1/3 }]
     : [{ x: 0, y: 0, w: 1/3, h: 1 }, { x: 1/3, y: 0, w: 1/3, h: 1 }, { x: 2/3, y: 0, w: 1/3, h: 1 }] },
   { name: () => '2/3 | 1/3', zones: (m) => isPortrait(m)
@@ -812,7 +942,7 @@ const QUICK_LAYOUTS = [
   { name: () => '3/4 | 1/4', zones: (m) => isPortrait(m)
     ? [{ x: 0, y: 0, w: 1, h: 0.75 }, { x: 0, y: 0.75, w: 1, h: 0.25 }]
     : [{ x: 0, y: 0, w: 0.75, h: 1 }, { x: 0.75, y: 0, w: 0.25, h: 1 }] },
-  { name: (m) => isPortrait(m) ? '2 Cols' : '2 Rows', zones: (m) => isPortrait(m)
+  { name: (m) => isPortrait(m) ? t('q_cols') : t('q_rows'), zones: (m) => isPortrait(m)
     ? [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]
     : [{ x: 0, y: 0, w: 1, h: 0.5 }, { x: 0, y: 0.5, w: 1, h: 0.5 }] },
   { name: () => '2×2', zones: () => [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0, y: 0.5, w: 0.5, h: 0.5 }, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 }] },
@@ -848,10 +978,10 @@ function currentMonObj() {
 }
 function monKind(m) {
   const ratio = m.width / Math.max(1, m.height);
-  if (m.height > m.width) return 'Vertical';
-  if (ratio > 2.0) return 'Ultrawide';
-  if (m.width >= 3840) return '4K Display';
-  return 'Display';
+  if (m.height > m.width) return t('kind_vert');
+  if (ratio > 2.0) return t('kind_uw');
+  if (m.width >= 3840) return t('kind_4k');
+  return t('kind_disp');
 }
 function r4(v) { return Math.round(Math.max(0, Math.min(1, v)) * 10000) / 10000; }
 function fmtFrac(v) {
@@ -981,7 +1111,7 @@ function checkModifierConflict() {
     l => l.key !== meta.key && l.cfg.enabled && meta.cfg.enabled && l.modifier === meta.modifier && meta.modifier !== 'none'
   );
   if (dup) {
-    warnEl.textContent = `Conflict: "${dup.name}" also uses ${fmtModLabel(meta.modifier)} on this display.`;
+    warnEl.textContent = I18N[currentLang].conflict(dup.name, fmtModLabel(meta.modifier));
     warnEl.classList.remove('hidden');
   } else {
     warnEl.classList.add('hidden');
@@ -996,7 +1126,7 @@ function pushUndo(lc) {
 
 function markDirty() {
   dirty = true;
-  document.getElementById('dirtyNote').textContent = 'Unsaved changes';
+  document.getElementById('dirtyNote').textContent = t('unsaved');
 }
 function clearDirty() {
   dirty = false;
@@ -1818,7 +1948,7 @@ document.getElementById('saveBtn').onclick = async () => {
   });
   const data = await res.json();
   if (data.ok) clearDirty();
-  showToast(data.ok ? 'Saved changes' : ('Error: ' + data.error));
+  showToast(data.ok ? t('saved') : ('Error: ' + data.error));
 };
 
 window.addEventListener('resize', () => {
@@ -1838,6 +1968,7 @@ async function init() {
   renderHotkeys();
   renderHomes();
   renderPresets();
+  applyLang();
 }
 init();
 </script>
