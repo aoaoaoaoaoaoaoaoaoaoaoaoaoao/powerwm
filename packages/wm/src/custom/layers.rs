@@ -28,11 +28,163 @@ pub enum DragLayer {
   Ctrl,
 }
 
+/// Snapshot of the currently held modifier keys for exact combo matching.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ModifierState {
+  pub alt: bool,
+  pub shift: bool,
+  pub ctrl: bool,
+}
+
+impl ModifierState {
+  #[must_use]
+  pub fn current() -> Self {
+    Self {
+      alt: wm_platform::is_alt_down(),
+      shift: wm_platform::is_shift_down(),
+      ctrl: wm_platform::is_ctrl_down(),
+    }
+  }
+
+  #[must_use]
+  pub fn parse(spec: &str) -> Option<Self> {
+    let s = spec.trim().to_ascii_lowercase();
+    if s.is_empty() || s == "none" || s == "default" {
+      return Some(Self {
+        alt: false,
+        shift: false,
+        ctrl: false,
+      });
+    }
+    let mut st = Self {
+      alt: false,
+      shift: false,
+      ctrl: false,
+    };
+    for part in s.split('+') {
+      match part.trim() {
+        "alt" => st.alt = true,
+        "shift" => st.shift = true,
+        "ctrl" | "control" => st.ctrl = true,
+        _ => return None,
+      }
+    }
+    Some(st)
+  }
+
+  #[must_use]
+  pub fn is_free_move(self) -> bool {
+    self.ctrl && self.shift && !self.alt
+  }
+}
+
 /// Returns `true` when both `Ctrl` and `Shift` are held during a drag to
 /// bypass all layers, zones, and tiling and drop the window free-floating.
 #[must_use]
 pub fn is_free_move_active() -> bool {
-  wm_platform::is_ctrl_down() && wm_platform::is_shift_down()
+  ModifierState::current().is_free_move()
+}
+
+/// Returns the `(snap_rect, preview_rgb, target_monitor, layer_id, swap_occupied)`
+/// matching the currently held modifier keys on the monitor under `cursor_pos`.
+#[must_use]
+pub fn resolve_active_layer_target(
+  cursor_pos: &Point,
+  state: &WmState,
+  config: &UserConfig,
+) -> Option<(Rect, (u8, u8, u8), Monitor, u8, bool)> {
+  let held = ModifierState::current();
+  resolve_layer_target_for_modifiers(held, cursor_pos, state, config)
+}
+
+fn resolve_layer_target_for_modifiers(
+  held: ModifierState,
+  cursor_pos: &Point,
+  state: &WmState,
+  config: &UserConfig,
+) -> Option<(Rect, (u8, u8, u8), Monitor, u8, bool)> {
+  let monitors = state.monitors();
+  let (mon_idx, monitor) = monitors
+    .iter()
+    .enumerate()
+    .find(|(_, m)| m.native_properties().bounds.contains_point(cursor_pos))?;
+
+  let props = monitor.native_properties();
+  let mon_cfg = config
+    .value
+    .general
+    .layers
+    .iter()
+    .find(|entry| monitor_matches_props(&entry.monitor, mon_idx, &props))?;
+
+  let (bounds, inner_gap) = monitor_zone_bounds(monitor, config);
+
+  // 1. Check user-added extra_layers first so custom combos (including
+  //    explicit `ctrl+shift` if desired) take priority.
+  for (i, extra) in mon_cfg.extra_layers.iter().enumerate() {
+    if !extra.enabled || extra.zones.is_empty() {
+      continue;
+    }
+    let Some(req) = ModifierState::parse(&extra.modifier) else {
+      continue;
+    };
+    if req == held {
+      let rect =
+        resolve_custom_zone_rect(&extra.zones, cursor_pos, &bounds, inner_gap)?;
+      let layer_id = 10u8.saturating_add(i as u8);
+      return Some((
+        rect,
+        parse_hex_rgb(&extra.color),
+        monitor.clone(),
+        layer_id,
+        extra.swap_occupied,
+      ));
+    }
+  }
+
+  // Reserve `Ctrl + Shift` for free-move unless bound to an extra layer above.
+  if held.is_free_move() {
+    return None;
+  }
+
+  // 2. Check built-in layer slots respecting `removed` and custom `modifier`.
+  let slots: [(u8, &str, &LayerBandsConfig); 4] = [
+    (1, "alt", &mon_cfg.alt),
+    (2, "shift", &mon_cfg.shift),
+    (3, "ctrl", &mon_cfg.ctrl),
+    (0, "none", &mon_cfg.default),
+  ];
+
+  for (id, default_mod, band_cfg) in slots {
+    if band_cfg.removed || !band_cfg.enabled {
+      continue;
+    }
+    let mod_spec = band_cfg.modifier.as_deref().unwrap_or(default_mod);
+    let Some(req) = ModifierState::parse(mod_spec) else {
+      continue;
+    };
+    if req != held {
+      continue;
+    }
+    let rgb = parse_hex_rgb(&band_cfg.color);
+    if !band_cfg.zones.is_empty() {
+      let rect = resolve_custom_zone_rect(
+        &band_cfg.zones,
+        cursor_pos,
+        &bounds,
+        inner_gap,
+      )?;
+      return Some((rect, rgb, monitor.clone(), id, band_cfg.swap_occupied));
+    }
+    let h = bounds.height().max(3);
+    let rel_y = (cursor_pos.y - bounds.top).clamp(0, h - 1);
+    if let Some(preset) = pick_band_preset(band_cfg, rel_y, h) {
+      let rect = resolve_preset_rect(preset, cursor_pos.x, &bounds, inner_gap);
+      return Some((rect, rgb, monitor.clone(), id, band_cfg.swap_occupied));
+    }
+  }
+
+  None
 }
 
 impl DragLayer {
@@ -1015,15 +1167,9 @@ pub fn update_preview(
 ) {
   #[cfg(target_os = "windows")]
   {
-    if is_free_move_active() {
-      state.hide_drop_preview();
-      return;
-    }
-
-    let active_layer = DragLayer::active().unwrap_or(DragLayer::Default);
     if let Ok(cursor_pos) = state.dispatcher.cursor_position() {
-      if let Some((rect, rgb, _)) =
-        resolve_layer_target(active_layer, &cursor_pos, state, config)
+      if let Some((rect, rgb, _, _, _)) =
+        resolve_active_layer_target(&cursor_pos, state, config)
       {
         let style = wm_platform::DropPreviewStyle {
           rgb,
@@ -1035,6 +1181,11 @@ pub fn update_preview(
         state.show_drop_preview(&rect, style);
         return;
       }
+    }
+
+    if is_free_move_active() {
+      state.hide_drop_preview();
+      return;
     }
 
     // Default (Layer 0 with custom zones disabled, or no modifier held):
@@ -1251,16 +1402,11 @@ pub fn try_handle_layer_drop(
   state: &mut WmState,
   config: &UserConfig,
 ) -> anyhow::Result<bool> {
-  if is_free_move_active() {
-    return Ok(false);
-  }
-
-  let layer = DragLayer::active().unwrap_or(DragLayer::Default);
   let Ok(cursor_pos) = state.dispatcher.cursor_position() else {
     return Ok(false);
   };
-  let Some((zone_rect, _, target_monitor)) =
-    resolve_layer_target(layer, &cursor_pos, state, config)
+  let Some((zone_rect, _, target_monitor, layer_id, swap_enabled)) =
+    resolve_active_layer_target(&cursor_pos, state, config)
   else {
     return Ok(false);
   };
@@ -1271,15 +1417,26 @@ pub fn try_handle_layer_drop(
     .map(|d| d.initial_position)
     .unwrap_or_else(|| window.native_properties().frame);
   let floated = ensure_floating(window, state, config)?;
-  maybe_swap_occupant(
-    &floated,
-    &origin_frame,
-    &zone_rect,
-    &target_monitor,
-    layer,
-    state,
-    config,
-  );
+  if swap_enabled {
+    let layer_for_swap = match layer_id {
+      0 => Some(DragLayer::Default),
+      1 => Some(DragLayer::Alt),
+      2 => Some(DragLayer::Shift),
+      3 => Some(DragLayer::Ctrl),
+      _ => None,
+    };
+    if let Some(layer) = layer_for_swap {
+      maybe_swap_occupant(
+        &floated,
+        &origin_frame,
+        &zone_rect,
+        &target_monitor,
+        layer,
+        state,
+        config,
+      );
+    }
+  }
   move_to_monitor_workspace(&floated, &target_monitor, state)?;
 
   let frame_rect = zone_rect.apply_delta(&floated.border_delta(), None);
@@ -1287,7 +1444,7 @@ pub fn try_handle_layer_drop(
   floated.set_has_custom_floating_placement(true);
   floated.set_active_drag(None);
   state.custom.snapped_windows.insert(floated.id());
-  state.custom.window_layers.insert(floated.id(), layer.id());
+  state.custom.window_layers.insert(floated.id(), layer_id);
   state.pending_sync.queue_container_to_redraw(floated.clone());
   crate::custom::homes::remember_home(&floated, &frame_rect, true, state);
 
@@ -1633,5 +1790,28 @@ mod tests {
       next_zone_in_direction(&zones, 0, &wm_platform::Direction::Left),
       None
     );
+  }
+
+  #[test]
+  fn modifier_state_parses_single_and_combo_hotkeys() {
+    assert_eq!(
+      ModifierState::parse("alt"),
+      Some(ModifierState { alt: true, shift: false, ctrl: false })
+    );
+    assert_eq!(
+      ModifierState::parse("ctrl+alt"),
+      Some(ModifierState { alt: true, shift: false, ctrl: true })
+    );
+    assert_eq!(
+      ModifierState::parse("Shift + Control"),
+      Some(ModifierState { alt: false, shift: true, ctrl: true })
+    );
+    assert_eq!(
+      ModifierState::parse("none"),
+      Some(ModifierState { alt: false, shift: false, ctrl: false })
+    );
+    assert!(ModifierState::parse("ctrl+shift").unwrap().is_free_move());
+    assert!(!ModifierState::parse("ctrl+alt").unwrap().is_free_move());
+    assert_eq!(ModifierState::parse("bogus"), None);
   }
 }

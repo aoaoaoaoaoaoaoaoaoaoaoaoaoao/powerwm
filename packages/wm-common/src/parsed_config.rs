@@ -202,6 +202,16 @@ pub struct LayerBandsConfig {
   pub enabled: bool,
   #[serde(default = "layer_color_default")]
   pub color: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub label: Option<String>,
+  /// Optional modifier hotkey override (`alt`, `shift`, `ctrl`, `ctrl+alt`,
+  /// `alt+shift`, `win`, `none`). Falls back to the slot's default when `None`.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub modifier: Option<String>,
+  /// Marks a built-in layer slot as removed on this monitor while preserving
+  /// backward compatibility with existing YAML configs.
+  #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+  pub removed: bool,
   #[serde(default)]
   pub top: LayerBandPreset,
   #[serde(default)]
@@ -219,6 +229,9 @@ impl Default for LayerBandsConfig {
     Self {
       enabled: false,
       color: layer_color_default(),
+      label: None,
+      modifier: None,
+      removed: false,
       top: LayerBandPreset::Off,
       middle: LayerBandPreset::Off,
       bottom: LayerBandPreset::Off,
@@ -226,6 +239,23 @@ impl Default for LayerBandsConfig {
       swap_occupied: false,
     }
   }
+}
+
+/// User-added custom hold-and-drop layer on a single monitor.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CustomLayerConfig {
+  pub id: String,
+  pub name: String,
+  #[serde(default)]
+  pub modifier: String,
+  #[serde(default = "layer_color_default")]
+  pub color: String,
+  #[serde(default)]
+  pub enabled: bool,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub zones: Vec<LayerZoneRect>,
+  #[serde(default)]
+  pub swap_occupied: bool,
 }
 
 /// Editable hold-and-drop layers configured for a single monitor.
@@ -240,6 +270,8 @@ pub struct MonitorLayersConfig {
   pub shift: LayerBandsConfig,
   #[serde(default)]
   pub ctrl: LayerBandsConfig,
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub extra_layers: Vec<CustomLayerConfig>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]

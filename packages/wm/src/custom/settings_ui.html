@@ -625,12 +625,8 @@
 
     <div class="side-sep"></div>
     <div class="side-label">Layers</div>
-    <div class="side-list" id="layerPicker">
-      <button class="layer-item" data-layer="default" style="--item-c:#8dbcff"><span class="layer-dot"></span><span>Default</span><span class="layer-sub">Tiling</span></button>
-      <button class="layer-item active" data-layer="alt" style="--item-c:#4ee0a8"><span class="layer-dot"></span><span>Alt</span><span class="layer-sub">Hold Alt</span></button>
-      <button class="layer-item" data-layer="shift" style="--item-c:#ffc864"><span class="layer-dot"></span><span>Shift</span><span class="layer-sub">Hold Shift</span></button>
-      <button class="layer-item" data-layer="ctrl" style="--item-c:#be78ff"><span class="layer-dot"></span><span>Ctrl</span><span class="layer-sub">Hold Ctrl</span></button>
-    </div>
+    <div class="side-list" id="layerPicker"></div>
+    <button class="nav-item" id="addLayerBtn" style="margin-top:4px;color:var(--accent);font-weight:500;">+ Add layer</button>
   </div>
 
   <div class="side-footer">
@@ -648,8 +644,24 @@
         <div class="page-sub" id="zoneSub">Click and drag on empty space to draw a new zone.</div>
       </div>
       <div class="head-controls">
+        <label class="color-pick" title="Layer name">
+          <input type="text" id="layerNameInput" style="width:108px;padding:4px 8px;font-size:12.5px;" />
+        </label>
+        <label class="color-pick" title="Modifier hotkey held while dragging">
+          Hotkey
+          <select id="layerModifierSel" style="background:var(--card);color:var(--text);border:1px solid var(--border-strong);border-radius:5px;padding:4px 7px;font-size:12.5px;">
+            <option value="none">None</option>
+            <option value="alt">Alt</option>
+            <option value="shift">Shift</option>
+            <option value="ctrl">Ctrl</option>
+            <option value="ctrl+alt">Ctrl+Alt</option>
+            <option value="alt+shift">Alt+Shift</option>
+            <option value="ctrl+shift">Ctrl+Shift</option>
+            <option value="ctrl+alt+shift">Ctrl+Alt+Shift</option>
+          </select>
+        </label>
         <label class="toggle-lbl hidden" id="l0TilingWrap" title="When off, plain dragging behaves like normal Windows (free-floating)">
-          <input type="checkbox" id="l0TilingChk" />Tiling enabled
+          <input type="checkbox" id="l0TilingChk" />Tiling
         </label>
         <label class="toggle-lbl">
           <input type="checkbox" id="layerEnabled" /><span id="layerEnabledLbl">Enabled</span>
@@ -658,7 +670,9 @@
           <input type="checkbox" id="layerSwapOccupied" />Auto-swap
         </label>
         <label class="color-pick">Color <input type="color" id="layerColor" /></label>
+        <button class="btn danger" id="removeLayerBtn" title="Remove this layer from the selected display" style="padding:4px 9px;font-size:12px;">Remove</button>
       </div>
+      <div id="layerConflictWarn" class="hidden" style="width:100%;font-size:12px;color:var(--danger);margin-top:-6px;"></div>
     </div>
 
     <div class="canvas-wrap" id="canvasWrap">
@@ -868,21 +882,110 @@ function curMonLayersObj() {
   return entry;
 }
 
-function curLayerCfg() {
-  const m = curMonLayersObj();
-  if (!m[selectedLayer]) {
-    m[selectedLayer] = {
-      enabled: selectedLayer !== 'default',
-      color: LAYER_COLORS[selectedLayer] || '#6aa9ff',
-      swap_occupied: false,
-      top: 'off',
-      middle: 'off',
-      bottom: 'off',
-      zones: [],
-    };
+const BUILTIN_DEFAULTS = [
+  { key: 'default', label: 'Default', mod: 'none', color: '#8dbcff' },
+  { key: 'alt', label: 'Alt', mod: 'alt', color: '#4ee0a8' },
+  { key: 'shift', label: 'Shift', mod: 'shift', color: '#ffc864' },
+  { key: 'ctrl', label: 'Ctrl', mod: 'ctrl', color: '#be78ff' },
+];
+const EXTRA_PALETTE = ['#ff7eb6', '#4fd1c5', '#f6ad55', '#9f7aea', '#63b3ed', '#fc8181'];
+
+function fmtModLabel(mod) {
+  const m = (mod || 'none').toLowerCase();
+  if (m === 'none' || m === '') return 'None';
+  return m.split('+').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join('+');
+}
+
+function listVisibleLayers() {
+  const entry = curMonLayersObj();
+  if (!Array.isArray(entry.extra_layers)) entry.extra_layers = [];
+  const out = [];
+  for (const b of BUILTIN_DEFAULTS) {
+    if (!entry[b.key]) {
+      entry[b.key] = { enabled: b.key !== 'default', color: b.color, top: 'off', middle: 'off', bottom: 'off', zones: [], swap_occupied: false };
+    }
+    const cfg = entry[b.key];
+    if (cfg.removed) continue;
+    out.push({
+      key: b.key,
+      isExtra: false,
+      name: cfg.label || b.label,
+      modifier: (cfg.modifier || b.mod).toLowerCase(),
+      color: cfg.color || b.color,
+      cfg,
+    });
   }
-  if (!Array.isArray(m[selectedLayer].zones)) m[selectedLayer].zones = [];
-  return m[selectedLayer];
+  for (const ex of entry.extra_layers) {
+    if (!Array.isArray(ex.zones)) ex.zones = [];
+    out.push({
+      key: 'extra:' + ex.id,
+      isExtra: true,
+      extraId: ex.id,
+      name: ex.name || ex.id,
+      modifier: (ex.modifier || 'none').toLowerCase(),
+      color: ex.color || '#6aa9ff',
+      cfg: ex,
+    });
+  }
+  return out;
+}
+
+function curLayerMeta() {
+  const list = listVisibleLayers();
+  let found = list.find(l => l.key === selectedLayer);
+  if (!found && list.length > 0) {
+    found = list[0];
+    selectedLayer = found.key;
+  }
+  return found;
+}
+
+function curLayerCfg() {
+  const meta = curLayerMeta();
+  if (meta) {
+    if (!Array.isArray(meta.cfg.zones)) meta.cfg.zones = [];
+    return meta.cfg;
+  }
+  return { enabled: false, color: '#6aa9ff', zones: [], swap_occupied: false };
+}
+
+function renderLayerList() {
+  const el = document.getElementById('layerPicker');
+  el.innerHTML = '';
+  const list = listVisibleLayers();
+  if (!list.some(l => l.key === selectedLayer) && list.length > 0) {
+    selectedLayer = list[0].key;
+  }
+  for (const l of list) {
+    const btn = document.createElement('button');
+    btn.className = 'layer-item' + (l.key === selectedLayer ? ' active' : '');
+    btn.style.setProperty('--item-c', l.color);
+    btn.innerHTML = `<span class="layer-dot"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${l.name}</span><span class="layer-sub">${fmtModLabel(l.modifier)}</span>`;
+    btn.onclick = () => {
+      selectedLayer = l.key;
+      undoStack = [];
+      selectedZoneIdx = 0;
+      document.getElementById('undoBtn').disabled = true;
+      renderLayerList();
+      renderEditor();
+    };
+    el.appendChild(btn);
+  }
+}
+
+function checkModifierConflict() {
+  const warnEl = document.getElementById('layerConflictWarn');
+  const meta = curLayerMeta();
+  if (!meta) { warnEl.classList.add('hidden'); return; }
+  const dup = listVisibleLayers().find(
+    l => l.key !== meta.key && l.cfg.enabled && meta.cfg.enabled && l.modifier === meta.modifier && meta.modifier !== 'none'
+  );
+  if (dup) {
+    warnEl.textContent = `Conflict: "${dup.name}" also uses ${fmtModLabel(meta.modifier)} on this display.`;
+    warnEl.classList.remove('hidden');
+  } else {
+    warnEl.classList.add('hidden');
+  }
 }
 
 function pushUndo(lc) {
@@ -957,12 +1060,20 @@ function renderQuickLayouts() {
 
 function renderEditor() {
   const m = currentMonObj();
-  const lc = curLayerCfg();
+  renderLayerList();
   renderQuickLayouts();
-  document.getElementById('zoneTitle').textContent = `${monKind(m)} · ${LAYER_NAMES[selectedLayer]}`;
+  const meta = curLayerMeta();
+  if (!meta) {
+    document.getElementById('zoneTitle').textContent = `${monKind(m)} · No layers`;
+    document.getElementById('zoneSub').textContent = 'Click "+ Add layer" in the sidebar to create one.';
+    document.getElementById('fzCanvas').innerHTML = '';
+    return;
+  }
+  const lc = meta.cfg;
+  document.getElementById('zoneTitle').textContent = `${monKind(m)} · ${meta.name}`;
   document.getElementById('zoneSub').textContent = `${m.width} × ${m.height} (${m.hardware_id || shortName(m.name)}) — click and drag empty space to draw a zone.`;
 
-  const isL0 = selectedLayer === 'default';
+  const isL0 = meta.key === 'default';
   document.getElementById('l0TilingWrap').classList.toggle('hidden', !isL0);
   document.getElementById('l0TilingChk').checked = !!appState.layer0_tiling_enabled;
   document.getElementById('l0TilingChk').onchange = (e) => {
@@ -970,10 +1081,14 @@ function renderEditor() {
     markDirty();
   };
 
+  document.getElementById('layerNameInput').value = meta.name;
+  document.getElementById('layerModifierSel').value = meta.modifier || 'none';
   document.getElementById('layerEnabled').checked = !!lc.enabled;
   document.getElementById('layerEnabledLbl').textContent = isL0 ? 'Custom zones' : 'Enabled';
   document.getElementById('layerSwapOccupied').checked = !!lc.swap_occupied;
-  document.getElementById('layerColor').value = lc.color || LAYER_COLORS[selectedLayer];
+  document.getElementById('layerColor').value = meta.color;
+  document.getElementById('removeLayerBtn').disabled = listVisibleLayers().length <= 1;
+  checkModifierConflict();
 
   if (selectedZoneIdx >= lc.zones.length) selectedZoneIdx = lc.zones.length - 1;
   renderCanvas();
@@ -1442,17 +1557,68 @@ document.querySelectorAll('#mainNav button').forEach(btn => {
   };
 });
 
-document.querySelectorAll('#layerPicker button').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('#layerPicker button').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    selectedLayer = btn.dataset.layer;
-    undoStack = [];
-    selectedZoneIdx = 0;
-    document.getElementById('undoBtn').disabled = true;
-    renderEditor();
-  };
-});
+document.getElementById('addLayerBtn').onclick = () => {
+  const entry = curMonLayersObj();
+  if (!Array.isArray(entry.extra_layers)) entry.extra_layers = [];
+  const used = new Set(listVisibleLayers().map(l => l.modifier));
+  const pickMod = ['ctrl+alt', 'alt+shift', 'ctrl+alt+shift', 'alt', 'shift', 'ctrl'].find(m => !used.has(m)) || 'ctrl+alt';
+  const idx = entry.extra_layers.length + 1;
+  const id = 'custom_' + Date.now().toString(36);
+  const color = EXTRA_PALETTE[(idx - 1) % EXTRA_PALETTE.length];
+  entry.extra_layers.push({
+    id,
+    name: `Custom ${idx}`,
+    modifier: pickMod,
+    color,
+    enabled: true,
+    swap_occupied: false,
+    zones: [{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }],
+  });
+  selectedLayer = 'extra:' + id;
+  undoStack = [];
+  selectedZoneIdx = 0;
+  markDirty();
+  renderEditor();
+};
+
+document.getElementById('removeLayerBtn').onclick = () => {
+  const meta = curLayerMeta();
+  if (!meta) return;
+  const entry = curMonLayersObj();
+  if (meta.isExtra) {
+    entry.extra_layers = (entry.extra_layers || []).filter(e => e.id !== meta.extraId);
+  } else {
+    entry[meta.key].removed = true;
+    entry[meta.key].enabled = false;
+  }
+  const rem = listVisibleLayers();
+  selectedLayer = rem.length > 0 ? rem[0].key : 'alt';
+  undoStack = [];
+  selectedZoneIdx = 0;
+  markDirty();
+  renderEditor();
+};
+
+document.getElementById('layerNameInput').oninput = (e) => {
+  const meta = curLayerMeta();
+  if (!meta) return;
+  const val = e.target.value;
+  if (meta.isExtra) meta.cfg.name = val;
+  else meta.cfg.label = val;
+  const m = currentMonObj();
+  document.getElementById('zoneTitle').textContent = `${monKind(m)} · ${val || meta.key}`;
+  markDirty();
+  renderLayerList();
+};
+
+document.getElementById('layerModifierSel').onchange = (e) => {
+  const meta = curLayerMeta();
+  if (!meta) return;
+  meta.cfg.modifier = e.target.value;
+  markDirty();
+  renderLayerList();
+  checkModifierConflict();
+};
 
 document.querySelectorAll('#gridSeg button').forEach(btn => {
   btn.onclick = () => {
@@ -1548,7 +1714,10 @@ window.addEventListener('keydown', (e) => {
     lc.enabled = document.getElementById('layerEnabled').checked;
     lc.swap_occupied = document.getElementById('layerSwapOccupied').checked;
     lc.color = document.getElementById('layerColor').value;
-    markDirty(); renderCanvas();
+    markDirty();
+    renderLayerList();
+    checkModifierConflict();
+    renderCanvas();
   };
 });
 
