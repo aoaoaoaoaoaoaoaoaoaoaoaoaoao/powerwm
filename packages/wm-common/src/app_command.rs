@@ -181,6 +181,9 @@ pub enum InvokeCommand {
   /// Restores the focused window to its initial spawn size as a centered
   /// floating window (removing it from tiling or any layer zone).
   RestoreOriginalSize,
+  /// Restores a maximized/fullscreen window back to its previous zone/state,
+  /// or minimizes it if already restored (matches native Windows `Win+Down`).
+  RestoreOrMinimize,
   /// Removes a single saved entry from `window_homes.json`.
   ForgetHome {
     #[clap(long)]

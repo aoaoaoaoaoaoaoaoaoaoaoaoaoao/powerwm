@@ -448,6 +448,25 @@ impl WindowManager {
       InvokeCommand::ApplyPreset { name } => {
         crate::custom::homes::apply_preset(name, state, config).map(|_| ())
       }
+      InvokeCommand::RestoreOrMinimize => {
+        match subject_container.as_window_container() {
+          Ok(window) => {
+            if matches!(window.state(), WindowState::Fullscreen(_)) {
+              let target = window.toggled_state(window.state(), config);
+              update_window_state(window, target, state, config)?;
+            } else {
+              update_window_state(
+                window,
+                WindowState::Minimized,
+                state,
+                config,
+              )?;
+            }
+            Ok(())
+          }
+          _ => Ok(()),
+        }
+      }
       InvokeCommand::RestoreOriginalSize => {
         match subject_container.as_window_container() {
           Ok(window) => {
