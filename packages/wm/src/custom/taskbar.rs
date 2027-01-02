@@ -56,6 +56,27 @@ pub fn sync_monitor_taskbars(state: &mut WmState, config: &UserConfig) {
 #[cfg(not(target_os = "windows"))]
 pub fn sync_monitor_taskbars(_state: &mut WmState, _config: &UserConfig) {}
 
+/// Re-hides any configured taskbar that Windows Explorer re-showed (e.g. after
+/// wake, display reconnect, or Start menu interaction). Only issues `ShowWindow`
+/// when a taskbar actually became visible again.
+#[cfg(target_os = "windows")]
+pub fn enforce_hidden_taskbars(state: &mut WmState, config: &UserConfig) {
+  if config.value.general.hidden_taskbar_monitors.is_empty() {
+    return;
+  }
+  let any_visible = state
+    .custom
+    .hidden_taskbar_hwnds
+    .iter()
+    .any(|&hwnd| wm_platform::is_taskbar_visible(hwnd));
+  if any_visible || state.custom.hidden_taskbar_hwnds.is_empty() {
+    sync_monitor_taskbars(state, config);
+  }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn enforce_hidden_taskbars(_state: &mut WmState, _config: &UserConfig) {}
+
 /// Always restores any native Windows taskbars hidden by config on exit.
 #[cfg(target_os = "windows")]
 pub fn restore_all_taskbars(state: &mut WmState) {

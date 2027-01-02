@@ -273,6 +273,7 @@ async fn start_wm(
         if wm.state.is_paused {
           Ok(())
         } else {
+          custom::taskbar::enforce_hidden_taskbars(&mut wm.state, &config);
           wm.state.cleanup_invalid_windows()
         }
       },

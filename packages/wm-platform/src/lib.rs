@@ -39,7 +39,7 @@ pub use mouse_listener::*;
 #[cfg(target_os = "windows")]
 pub use native_drop_preview::{DropPreviewStyle, NativeDropPreview};
 #[cfg(target_os = "windows")]
-pub use native_taskbar::{all_taskbars, set_taskbar_visible};
+pub use native_taskbar::{all_taskbars, is_taskbar_visible, set_taskbar_visible};
 pub use native_window::*;
 pub use platform_event::*;
 pub use single_instance::*;

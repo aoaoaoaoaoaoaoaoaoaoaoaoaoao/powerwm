@@ -3,7 +3,9 @@ use windows::{
   Win32::{
     Foundation::HWND,
     Graphics::Gdi::{MonitorFromWindow, MONITOR_DEFAULTTONEAREST},
-    UI::WindowsAndMessaging::{FindWindowExW, ShowWindow, SW_HIDE, SW_SHOW},
+    UI::WindowsAndMessaging::{
+      FindWindowExW, IsWindowVisible, ShowWindow, SW_HIDE, SW_SHOW,
+    },
   },
 };
 
@@ -30,6 +32,16 @@ pub fn all_taskbars() -> Vec<(isize, isize)> {
   }
 
   results
+}
+
+/// Returns whether the taskbar window is currently visible.
+#[must_use]
+pub fn is_taskbar_visible(hwnd: isize) -> bool {
+  if hwnd == 0 {
+    return false;
+  }
+  // SAFETY: `hwnd` was enumerated from `all_taskbars`.
+  unsafe { IsWindowVisible(HWND(hwnd)).as_bool() }
 }
 
 /// Shows or hides a native Windows taskbar window by HWND.
