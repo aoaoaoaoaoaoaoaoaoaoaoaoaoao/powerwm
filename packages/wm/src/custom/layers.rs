@@ -513,6 +513,39 @@ pub fn move_window_in_layer(
         }
       }
       if !config.value.general.layer0_tiling_enabled {
+        // When Layer 0 tiling is off, still let Win+Left/Right move maximized
+        // or fullscreen windows cleanly across monitors (preserving state + DPI).
+        if matches!(window.state(), WindowState::Fullscreen(_))
+          && matches!(
+            direction,
+            wm_platform::Direction::Left | wm_platform::Direction::Right
+          )
+        {
+          let Some(current_monitor) = window.monitor() else {
+            return Ok(());
+          };
+          let monitors = state.monitors();
+          let Some(target_monitor) =
+            crate::custom::move_monitor::pick_monitor_in_direction(
+              &current_monitor,
+              direction,
+              &monitors,
+            )
+          else {
+            return Ok(());
+          };
+          if target_monitor.id() != current_monitor.id() {
+            move_to_monitor_workspace(&window, &target_monitor, state)?;
+            if current_monitor
+              .has_dpi_difference(&target_monitor.clone().into())
+              .unwrap_or(false)
+            {
+              window.set_has_pending_dpi_adjustment(true);
+            }
+            state.pending_sync.queue_container_to_redraw(window);
+            state.pending_sync.queue_focus_change();
+          }
+        }
         return Ok(());
       }
       move_window_in_tiling_layer(window, direction, state, config)
