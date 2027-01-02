@@ -115,6 +115,12 @@ pub struct GeneralConfig {
   /// Windows (free-floating) and windows only snap when holding Alt/Shift/Ctrl.
   #[serde(default)]
   pub layer0_tiling_enabled: bool,
+
+  /// Sets Windows' `MouseCornerClipLength` registry value to `"0"` (removes
+  /// the 6px sticky corner trap between multi-monitor edges; takes effect
+  /// after signing out and back in).
+  #[serde(default)]
+  pub disable_sticky_corners: bool,
 }
 
 fn default_true() -> bool {
@@ -145,6 +151,7 @@ impl Default for GeneralConfig {
       hidden_taskbar_monitors: Vec::new(),
       window_homes_enabled: true,
       layer0_tiling_enabled: false,
+      disable_sticky_corners: false,
     }
   }
 }

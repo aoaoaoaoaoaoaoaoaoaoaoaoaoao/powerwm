@@ -158,6 +158,57 @@ pub fn spawn_no_inherit(
   Ok(())
 }
 
+/// Sets `HKCU\Control Panel\Desktop\MouseCornerClipLength` on Windows (`"0"`
+/// disables the 6px sticky corner trap between monitors; `"6"` restores the
+/// Windows default). Windows applies the change after sign-out/sign-in.
+#[cfg(target_os = "windows")]
+pub fn set_mouse_corner_clip(length: u32) -> crate::Result<()> {
+  use windows::core::w;
+  use windows::Win32::System::Registry::{
+    RegCloseKey, RegOpenKeyExW, RegSetValueExW, HKEY_CURRENT_USER,
+    KEY_SET_VALUE, REG_SZ,
+  };
+
+  let mut hkey = Default::default();
+  let val_str = length.to_string();
+  let val_wide: Vec<u16> =
+    val_str.encode_utf16().chain(std::iter::once(0)).collect();
+  let byte_len = val_wide.len() * std::mem::size_of::<u16>();
+
+  unsafe {
+    let status = RegOpenKeyExW(
+      HKEY_CURRENT_USER,
+      w!("Control Panel\\Desktop"),
+      0,
+      KEY_SET_VALUE,
+      &mut hkey,
+    );
+    if status.is_err() {
+      return Err(crate::Error::Platform(format!(
+        "RegOpenKeyExW failed: {:?}",
+        status
+      )));
+    }
+    let bytes =
+      std::slice::from_raw_parts(val_wide.as_ptr().cast::<u8>(), byte_len);
+    let set_status = RegSetValueExW(
+      hkey,
+      w!("MouseCornerClipLength"),
+      0,
+      REG_SZ,
+      Some(bytes),
+    );
+    let _ = RegCloseKey(hkey);
+    if set_status.is_err() {
+      return Err(crate::Error::Platform(format!(
+        "RegSetValueExW failed: {:?}",
+        set_status
+      )));
+    }
+  }
+  Ok(())
+}
+
 /// Blocks until the process with `pid` terminates (zero polling CPU).
 /// Returns `true` if the wait succeeded, `false` if the process could not be
 /// opened (e.g. already exited).

@@ -51,6 +51,8 @@ struct SettingsPayload {
   #[serde(default)]
   layer0_tiling_enabled: Option<bool>,
   #[serde(default)]
+  disable_sticky_corners: Option<bool>,
+  #[serde(default)]
   excluded_apps: Option<Vec<String>>,
   hotkeys: Vec<HotkeyEntry>,
 }
@@ -595,6 +597,12 @@ fn build_state_json(
     .and_then(|v| v.as_bool())
     .unwrap_or(false);
 
+  let disable_sticky_corners = doc
+    .get("general")
+    .and_then(|g| g.get("disable_sticky_corners"))
+    .and_then(|v| v.as_bool())
+    .unwrap_or(false);
+
   let homes_map = crate::custom::homes::load_homes_file();
   let mut window_homes: Vec<serde_json::Value> = homes_map
     .iter()
@@ -634,6 +642,7 @@ fn build_state_json(
     "hidden_taskbar_monitors": hidden_taskbar_monitors,
     "window_homes_enabled": window_homes_enabled,
     "layer0_tiling_enabled": layer0_tiling_enabled,
+    "disable_sticky_corners": disable_sticky_corners,
     "excluded_apps": excluded_apps,
     "window_homes": window_homes,
     "hotkeys": hotkeys,
@@ -732,6 +741,18 @@ fn save_to_config(
         serde_yaml::Value::String("layer0_tiling_enabled".to_string()),
         serde_yaml::Value::Bool(enabled),
       );
+    }
+    if let Some(disabled) = payload.disable_sticky_corners {
+      general.insert(
+        serde_yaml::Value::String("disable_sticky_corners".to_string()),
+        serde_yaml::Value::Bool(disabled),
+      );
+      #[cfg(target_os = "windows")]
+      if let Err(err) =
+        wm_platform::set_mouse_corner_clip(if disabled { 0 } else { 6 })
+      {
+        warn!("Failed to update MouseCornerClipLength: {err}");
+      }
     }
   }
 

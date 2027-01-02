@@ -717,6 +717,16 @@
     <h1 class="page-title">Taskbar</h1>
     <div class="page-sub" style="margin-bottom:18px;">Choose which displays show the Windows taskbar. Hidden taskbars are always restored when PowerWM exits.</div>
     <div id="taskbarList"></div>
+    <div class="section-head" id="mouseHead">Mouse</div>
+    <div class="win-row">
+      <label>
+        <input type="checkbox" id="stickyCornersChk" style="width:16px;height:16px;accent-color:var(--accent);" />
+        <div class="win-row-main">
+          <span class="win-row-title" id="stickyTitle">Disable sticky monitor corners</span>
+          <span class="win-row-sub" id="stickySub">Sets Windows MouseCornerClipLength to 0 (removes the 6px corner snag between displays; sign out &amp; back in to apply).</span>
+        </div>
+      </label>
+    </div>
   </section>
 
   <!-- EXCLUSIONS PAGE -->
@@ -787,6 +797,7 @@ const I18N = {
     conflict: (name, mod) => `Conflict: "${name}" also uses ${mod} on this display.`,
     tb_title: 'Taskbar', tb_sub: 'Choose which displays show the Windows taskbar. Hidden taskbars are always restored when PowerWM exits.',
     screen_word: 'Screen',
+    mouse_head: 'Mouse', sticky_title: 'Disable sticky monitor corners', sticky_sub: 'Sets Windows MouseCornerClipLength to 0 (removes the 6px corner snag between displays; sign out & back in to apply).',
     ex_title: 'Exclusions', ex_sub: 'Excluded apps are completely ignored by PowerWM (never snapped, tiled, or moved). Other regex rules in config.yaml are preserved untouched.',
     ex_ph: 'Process name (e.g. mpv, Pictus, obs64)', ex_add: 'Add app', ex_head: 'Excluded apps', ex_open: 'Currently open apps', ex_empty: 'No excluded apps yet.',
     hk_title: 'Hotkeys', hk_sub: 'Click any binding to record new keys. Extra bindings in config.yaml are preserved when you save.',
@@ -813,6 +824,7 @@ const I18N = {
     conflict: (name, mod) => `Конфликт: слой «${name}» тоже использует ${mod} на этом экране.`,
     tb_title: 'Панель задач', tb_sub: 'Выберите экраны, где отображается панель задач Windows. Скрытые панели всегда возвращаются при выходе из PowerWM.',
     screen_word: 'Экран',
+    mouse_head: 'Мышь', sticky_title: 'Убрать залипание курсора в углах мониторов', sticky_sub: 'Устанавливает MouseCornerClipLength = 0 (убирает барьер 6px между экранами; требуется повторный вход в Windows).',
     ex_title: 'Исключения', ex_sub: 'Исключённые приложения полностью игнорируются PowerWM. Остальные regex-правила в config.yaml не затрагиваются.',
     ex_ph: 'Имя процесса (напр. mpv, obs64)', ex_add: 'Добавить', ex_head: 'Исключённые приложения', ex_open: 'Открытые сейчас', ex_empty: 'Исключений пока нет.',
     hk_title: 'Горячие клавиши', hk_sub: 'Нажмите на сочетание, чтобы записать новое. Дополнительные привязки из config.yaml сохраняются.',
@@ -860,6 +872,9 @@ function applyLang() {
   const setText = (sel, key) => { const el = document.querySelector(sel); if (el) el.textContent = t(key); };
   setText('#tab-taskbar .page-title', 'tb_title');
   setText('#tab-taskbar .page-sub', 'tb_sub');
+  setText('#mouseHead', 'mouse_head');
+  setText('#stickyTitle', 'sticky_title');
+  setText('#stickySub', 'sticky_sub');
   setText('#tab-exclusions .page-title', 'ex_title');
   setText('#tab-exclusions .page-sub', 'ex_sub');
   const exIn = document.getElementById('exclInput'); if (exIn) exIn.placeholder = t('ex_ph');
@@ -1485,6 +1500,14 @@ function renderTaskbar() {
     row.appendChild(lbl);
     list.appendChild(row);
   }
+  const sc = document.getElementById('stickyCornersChk');
+  if (sc) {
+    sc.checked = !!appState.disable_sticky_corners;
+    sc.onchange = () => {
+      appState.disable_sticky_corners = sc.checked;
+      markDirty();
+    };
+  }
 }
 
 function groupManagedLabel(hk) {
@@ -1620,6 +1643,14 @@ function renderHomes() {
     row.appendChild(rm);
     list.appendChild(row);
   }
+  const sc = document.getElementById('stickyCornersChk');
+  if (sc) {
+    sc.checked = !!appState.disable_sticky_corners;
+    sc.onchange = () => {
+      appState.disable_sticky_corners = sc.checked;
+      markDirty();
+    };
+  }
 }
 
 function renderPresets() {
@@ -1658,6 +1689,14 @@ function renderPresets() {
     row.appendChild(info);
     row.appendChild(btns);
     list.appendChild(row);
+  }
+  const sc = document.getElementById('stickyCornersChk');
+  if (sc) {
+    sc.checked = !!appState.disable_sticky_corners;
+    sc.onchange = () => {
+      appState.disable_sticky_corners = sc.checked;
+      markDirty();
+    };
   }
 }
 
@@ -1943,6 +1982,7 @@ document.getElementById('saveBtn').onclick = async () => {
     hidden_taskbar_monitors: appState.hidden_taskbar_monitors || [],
     window_homes_enabled: appState.window_homes_enabled !== false,
     layer0_tiling_enabled: !!appState.layer0_tiling_enabled,
+    disable_sticky_corners: !!appState.disable_sticky_corners,
     excluded_apps: appState.excluded_apps || [],
     hotkeys: appState.hotkeys,
   });
