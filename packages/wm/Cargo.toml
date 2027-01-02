@@ -1,6 +1,6 @@
 [package]
 name = "wm"
-version = "0.5.5"
+version = "0.6.0"
 description = "PowerWM — GlazeWM fork with PowerToys-style visual zones, editable layers, window homes, and layout presets."
 repository = "https://github.com/glzr-io/glazewm"
 license = "GPL-3"
