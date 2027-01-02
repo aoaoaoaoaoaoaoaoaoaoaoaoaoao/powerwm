@@ -1050,6 +1050,7 @@ function listVisibleLayers() {
       entry[b.key] = { enabled: b.key !== 'default', color: b.color, top: 'off', middle: 'off', bottom: 'off', zones: [], swap_occupied: false };
     }
     const cfg = entry[b.key];
+    if (!Array.isArray(cfg.zones)) cfg.zones = [];
     if (cfg.removed) continue;
     out.push({
       key: b.key,
@@ -1215,6 +1216,7 @@ function renderEditor() {
     return;
   }
   const lc = meta.cfg;
+  if (!Array.isArray(lc.zones)) lc.zones = [];
   document.getElementById('zoneTitle').textContent = `${monKind(m)} · ${meta.name}`;
   document.getElementById('zoneSub').textContent = `${m.width} × ${m.height} (${m.hardware_id || shortName(m.name)}) — click and drag empty space to draw a zone.`;
 
