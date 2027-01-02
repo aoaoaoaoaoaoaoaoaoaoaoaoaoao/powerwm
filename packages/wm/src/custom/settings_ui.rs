@@ -433,8 +433,6 @@ fn respond(stream: &mut TcpStream, status: &str, ctype: &str, body: &str) {
 const KNOWN_HOTKEYS: &[(&str, &str, &str)] = &[
   ("Layer 0 (Default) — Move Left", "move-in-layer --layer tiling --direction left", "lwin+left"),
   ("Layer 0 (Default) — Move Right", "move-in-layer --layer tiling --direction right", "lwin+right"),
-  ("Layer 0 (Default) — Move Up", "move-in-layer --layer tiling --direction up", "lwin+up"),
-  ("Layer 0 (Default) — Move Down", "move-in-layer --layer tiling --direction down", "lwin+down"),
   ("Layer 1 (Alt Zones) — Move Left", "move-in-layer --layer alt --direction left", "lwin+alt+left"),
   ("Layer 1 (Alt Zones) — Move Right", "move-in-layer --layer alt --direction right", "lwin+alt+right"),
   ("Layer 1 (Alt Zones) — Move Up", "move-in-layer --layer alt --direction up", "lwin+alt+up"),
@@ -447,14 +445,15 @@ const KNOWN_HOTKEYS: &[(&str, &str, &str)] = &[
   ("Layer 3 (Ctrl Zones) — Move Right", "move-in-layer --layer ctrl --direction right", "lwin+ctrl+right"),
   ("Layer 3 (Ctrl Zones) — Move Up", "move-in-layer --layer ctrl --direction up", "lwin+ctrl+up"),
   ("Layer 3 (Ctrl Zones) — Move Down", "move-in-layer --layer ctrl --direction down", "lwin+ctrl+down"),
+  ("Maximize / Restore", "toggle-fullscreen", "lwin+up"),
+  ("Restore or Minimize", "restore-or-minimize", "lwin+down"),
   ("Toggle Floating (Free Move)", "toggle-floating", "alt+shift+t"),
   ("Restore Original Size", "restore-original-size", "ctrl+shift+space"),
-  ("Maximize / Fullscreen", "toggle-fullscreen", "alt+shift+f"),
   ("Minimize window", "toggle-minimized", "alt+shift+m"),
   ("Close window", "close", "alt+shift+q"),
-  ("Pause / Resume GlazeWM", "wm-toggle-pause", "alt+shift+p"),
+  ("Pause / Resume PowerWM", "wm-toggle-pause", "alt+shift+p"),
   ("Reload config", "wm-reload-config", "alt+shift+r"),
-  ("Exit GlazeWM", "wm-exit", "alt+shift+e"),
+  ("Exit PowerWM", "wm-exit", "alt+shift+e"),
 ];
 
 fn build_state_json(
