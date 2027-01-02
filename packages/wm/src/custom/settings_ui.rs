@@ -54,6 +54,8 @@ struct SettingsPayload {
   disable_sticky_corners: Option<bool>,
   #[serde(default)]
   excluded_apps: Option<Vec<String>>,
+  #[serde(default)]
+  manual_only_apps: Option<Vec<String>>,
   hotkeys: Vec<HotkeyEntry>,
 }
 
@@ -634,6 +636,18 @@ fn build_state_json(
   });
 
   let excluded_apps = extract_excluded_apps(&doc);
+  let manual_only_apps: Vec<String> = doc
+    .get("general")
+    .and_then(|g| g.get("manual_only_apps"))
+    .and_then(|v| v.as_sequence())
+    .map(|seq| {
+      seq
+        .iter()
+        .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+        .filter(|s| !s.is_empty())
+        .collect()
+    })
+    .unwrap_or_default();
 
   serde_json::json!({
     "monitors": live_snap.monitors,
@@ -644,6 +658,7 @@ fn build_state_json(
     "layer0_tiling_enabled": layer0_tiling_enabled,
     "disable_sticky_corners": disable_sticky_corners,
     "excluded_apps": excluded_apps,
+    "manual_only_apps": manual_only_apps,
     "window_homes": window_homes,
     "hotkeys": hotkeys,
     "stock_hotkeys": stock_hotkeys,
@@ -753,6 +768,21 @@ fn save_to_config(
       {
         warn!("Failed to update MouseCornerClipLength: {err}");
       }
+    }
+    if let Some(apps) = &payload.manual_only_apps {
+      let mut clean: Vec<serde_yaml::Value> = Vec::new();
+      let mut seen: Vec<String> = Vec::new();
+      for app in apps {
+        let t = app.trim().strip_suffix(".exe").unwrap_or(app.trim());
+        if !t.is_empty() && !seen.iter().any(|a| a.eq_ignore_ascii_case(t)) {
+          seen.push(t.to_string());
+          clean.push(serde_yaml::Value::String(t.to_string()));
+        }
+      }
+      general.insert(
+        serde_yaml::Value::String("manual_only_apps".to_string()),
+        serde_yaml::Value::Sequence(clean),
+      );
     }
   }
 

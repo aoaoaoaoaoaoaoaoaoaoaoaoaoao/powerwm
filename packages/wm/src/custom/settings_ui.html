@@ -732,12 +732,20 @@
   <!-- EXCLUSIONS PAGE -->
   <section id="tab-exclusions" class="page-std hidden">
     <h1 class="page-title">Exclusions</h1>
-    <div class="page-sub" style="margin-bottom:14px;">Excluded apps are completely ignored by PowerWM (never snapped, tiled, or moved). Other regex rules in config.yaml are preserved untouched.</div>
+    <div class="page-sub" style="margin-bottom:14px;"><b>Manual only</b> apps never auto-snap on launch but can still be dragged into zones manually. <b>Fully ignored</b> apps are completely detached from PowerWM.</div>
+
+    <div class="section-head">Manual only (no auto-snap)</div>
     <div class="win-row">
-      <input type="text" id="exclInput" placeholder="Process name (e.g. mpv, Pictus, obs64)" style="flex:1;max-width:320px;" />
+      <input type="text" id="manualInput" placeholder="Process name (e.g. mpv)" style="flex:1;max-width:320px;" />
+      <button class="btn primary" id="addManualBtn">Add</button>
+    </div>
+    <div id="manualList"></div>
+
+    <div class="section-head">Fully ignored</div>
+    <div class="win-row">
+      <input type="text" id="exclInput" placeholder="Process name (e.g. Pictus, obs64)" style="flex:1;max-width:320px;" />
       <button class="btn primary" id="addExclBtn">Add app</button>
     </div>
-    <div class="section-head">Excluded apps</div>
     <div id="exclList"></div>
     <div class="section-head" id="openAppsHead">Currently open apps</div>
     <div class="seg-group" id="openAppsChips" style="margin-top:4px;"></div>
@@ -1910,6 +1918,19 @@ document.getElementById('savePresetBtn').onclick = async () => {
   } else { showToast('Error: ' + data.error); }
 };
 
+function addManualApp(raw) {
+  const name = (raw || '').trim().replace(/\.exe$/i, '');
+  if (!name) return;
+  if (!Array.isArray(appState.manual_only_apps)) appState.manual_only_apps = [];
+  if (appState.manual_only_apps.some(a => a.toLowerCase() === name.toLowerCase())) {
+    showToast(`${name} is already manual-only`);
+    return;
+  }
+  appState.manual_only_apps.push(name);
+  markDirty();
+  renderExclusions();
+}
+
 function addExcludedApp(raw) {
   const name = (raw || '').trim().replace(/\.exe$/i, '');
   if (!name) return;
@@ -1924,6 +1945,34 @@ function addExcludedApp(raw) {
 }
 
 function renderExclusions() {
+  const mList = document.getElementById('manualList');
+  if (mList) {
+    mList.innerHTML = '';
+    const mItems = appState.manual_only_apps || [];
+    if (mItems.length === 0) {
+      mList.innerHTML = '<div class="win-row-sub" style="padding:4px 2px;">No manual-only apps yet.</div>';
+    } else {
+      mItems.forEach((app, idx) => {
+        const row = document.createElement('div');
+        row.className = 'win-row';
+        const info = document.createElement('div');
+        info.className = 'win-row-main';
+        info.innerHTML = `<span class="win-row-title">${app}</span><span class="win-row-sub">No auto-snap on launch · manual zones allowed</span>`;
+        const rm = document.createElement('button');
+        rm.className = 'btn danger';
+        rm.textContent = 'Remove';
+        rm.onclick = () => {
+          appState.manual_only_apps.splice(idx, 1);
+          markDirty();
+          renderExclusions();
+        };
+        row.appendChild(info);
+        row.appendChild(rm);
+        mList.appendChild(row);
+      });
+    }
+  }
+
   const list = document.getElementById('exclList');
   list.innerHTML = '';
   const items = appState.excluded_apps || [];
@@ -1966,6 +2015,18 @@ function renderExclusions() {
   }
 }
 
+document.getElementById('addManualBtn').onclick = () => {
+  const inp = document.getElementById('manualInput');
+  addManualApp(inp.value);
+  inp.value = '';
+};
+document.getElementById('manualInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    document.getElementById('addManualBtn').click();
+  }
+});
+
 document.getElementById('addExclBtn').onclick = () => {
   const inp = document.getElementById('exclInput');
   addExcludedApp(inp.value);
@@ -1986,6 +2047,7 @@ document.getElementById('saveBtn').onclick = async () => {
     layer0_tiling_enabled: !!appState.layer0_tiling_enabled,
     disable_sticky_corners: !!appState.disable_sticky_corners,
     excluded_apps: appState.excluded_apps || [],
+    manual_only_apps: appState.manual_only_apps || [],
     hotkeys: appState.hotkeys,
   });
   const data = await res.json();

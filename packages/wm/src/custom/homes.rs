@@ -272,6 +272,25 @@ pub fn forget_home(window: &WindowContainer, state: &mut WmState) {
   }
 }
 
+/// Returns `true` if `window`'s process name is listed in
+/// `general.manual_only_apps` (never auto-restored on launch, but still
+/// allowed to be manually snapped into zones).
+#[must_use]
+pub fn is_manual_only(window: &WindowContainer, config: &UserConfig) -> bool {
+  let proc_name = window.native_properties().process_name;
+  let proc_clean = proc_name
+    .trim()
+    .strip_suffix(".exe")
+    .unwrap_or(proc_name.trim());
+  if proc_clean.is_empty() {
+    return false;
+  }
+  config.value.general.manual_only_apps.iter().any(|entry| {
+    let e = entry.trim().strip_suffix(".exe").unwrap_or(entry.trim());
+    !e.is_empty() && e.eq_ignore_ascii_case(proc_clean)
+  })
+}
+
 /// Restores a newly managed window to its saved home if one exists and its
 /// monitor is currently connected.
 pub fn try_restore_home(
@@ -280,6 +299,9 @@ pub fn try_restore_home(
   config: &UserConfig,
 ) -> Option<WindowContainer> {
   if !config.value.general.window_homes_enabled {
+    return None;
+  }
+  if is_manual_only(window, config) {
     return None;
   }
   // Never unminimize a window that is currently minimized (e.g. on WM restart).

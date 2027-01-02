@@ -121,6 +121,11 @@ pub struct GeneralConfig {
   /// after signing out and back in).
   #[serde(default)]
   pub disable_sticky_corners: bool,
+
+  /// Process names (without `.exe`) that are never auto-placed by Window Homes
+  /// on launch, but can still be snapped into zones manually by the user.
+  #[serde(default)]
+  pub manual_only_apps: Vec<String>,
 }
 
 fn default_true() -> bool {
@@ -152,6 +157,7 @@ impl Default for GeneralConfig {
       window_homes_enabled: true,
       layer0_tiling_enabled: false,
       disable_sticky_corners: false,
+      manual_only_apps: Vec::new(),
     }
   }
 }
